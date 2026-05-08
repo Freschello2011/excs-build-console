@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>构建历史 — ExCS Build Console</title>
+<link rel="stylesheet" href="_shared.css">
+<style>
+  .filters { display: flex; gap: var(--s-sm); flex-wrap: wrap; align-items: center; }
+  .filter-pill {
+    padding: 4px 12px;
+    border-radius: 16px;
+    background: var(--c-bg-elevated);
+    border: 1px solid var(--c-border-light);
+    font-size: 12px;
+    color: var(--c-text-2);
+    cursor: pointer;
+  }
+  .filter-pill.active {
+    background: var(--c-primary-bg);
+    border-color: var(--c-primary-border);
+    color: var(--c-primary);
+    font-weight: 500;
+  }
+  .timeline { padding-left: var(--s-md); border-left: 2px solid var(--c-border-light); margin-top: var(--s-md); }
+  .day-header {
+    font-size: 11px;
+    color: var(--c-text-3);
+    margin: var(--s-md) 0 var(--s-sm);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .build-row {
+    background: var(--c-bg);
+    border: 1px solid var(--c-border-light);
+    border-radius: var(--r-md);
+    padding: var(--s-md);
+    margin-bottom: var(--s-sm);
+    display: grid;
+    grid-template-columns: 24px 80px 1fr auto auto;
+    gap: var(--s-md);
+    align-items: center;
+  }
+  .build-row .when { font-family: var(--f-mono); font-size: 12px; color: var(--c-text-3); }
+  .build-row .target { font-weight: 500; }
+  .build-row .meta { font-size: 12px; color: var(--c-text-3); margin-top: 2px; }
+  .build-row.expanded { border-color: var(--c-error); }
+  .build-row .expand-body {
+    grid-column: 1 / -1;
+    margin-top: var(--s-md);
+    padding-top: var(--s-md);
+    border-top: 1px solid var(--c-border-light);
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <header class="topbar">
+    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="right">
+      <span class="text-3 text-sm">本机：FRyan-MBP</span>
+      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <a href="01-dashboard.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="02-build-local.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔨</span><span>本机构建</span></a>
+    <a href="03-build-remote-windows.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🌐</span><span>远程 Windows</span></a>
+    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
+    <div class="nav-item active"><span class="icon">📜</span><span>构建历史</span></div>
+  </nav>
+
+  <main class="main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">构建历史</div>
+        <div class="page-subtitle">同步追加到 <span class="mono">01-docs/07-history/build-console-log.md</span> · git 跟踪 · Claude 下次会话可读</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm">📤 导出 CSV</button>
+        <button class="btn btn-sm">📂 打开 log.md</button>
+      </div>
+    </div>
+
+    <!-- 过滤 -->
+    <div class="card card-tight">
+      <div class="filters">
+        <span class="text-sm text-3">筛选：</span>
+        <span class="filter-pill active">全部 (84)</span>
+        <span class="filter-pill">仅失败 (3)</span>
+        <span class="filter-pill">中控 (52)</span>
+        <span class="filter-pill">展厅 (28)</span>
+        <span class="filter-pill">远程 Win (12)</span>
+        <span class="filter-pill">最近 7 天</span>
+        <span class="filter-pill">最近 30 天</span>
+        <input class="form-input" style="flex:1;max-width:240px;margin-left:auto" placeholder="🔍 按 target / 版本号 / hash 搜索" />
+      </div>
+    </div>
+
+    <!-- 时间线 -->
+    <div class="day-header">2026-05-05 · 今天 · 5 项</div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">14:32:14</span>
+      <div>
+        <div class="target">exhibit-osx-arm64 <span class="text-3 text-sm">(发布版)</span></div>
+        <div class="meta mono">v0.9.10 · 12.1s · 02-macOS/ExCS-Exhibit.app (310 MB) · staple ✅</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">14:25:08</span>
+      <div>
+        <div class="target">control-macos <span class="text-3 text-sm">(发布版)</span></div>
+        <div class="meta mono">v2.2.4+29 · 8.3s · 02-macOS/ExCS-Control.app (87 MB) · staple ✅</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <!-- 展开 / 失败的一行 -->
+    <div class="build-row expanded">
+      <span class="dot dot-error"></span>
+      <span class="when">11:08:42</span>
+      <div>
+        <div class="target">control-android</div>
+        <div class="meta mono">v2.2.4+29 · 6.7s · ❌ APK MD5 与 -3A 备案值不一致</div>
+      </div>
+      <span class="tag tag-error">失败</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+
+      <div class="expand-body">
+        <div class="row" style="gap:var(--s-md);align-items:flex-start">
+          <div style="flex:1">
+            <div class="text-sm" style="margin-bottom:var(--s-sm)"><strong>失败诊断</strong></div>
+            <div class="text-sm text-2">
+              APK 签名 MD5 = <span class="mono">a1c8...92e3</span> (debug keystore)<br>
+              期望值 = <span class="mono">734b998fd0d4e94969c6a807e8a20a13</span> (-3A 备案)<br>
+              <strong class="text-2">最可能原因</strong>：<span class="mono">android/key.properties</span> 缺失或指向 debug 路径。
+            </div>
+            <div class="text-sm mt-md">
+              <strong>建议</strong>：检查 <span class="mono">android/key.properties</span> 是否指向 <span class="mono">~/Library/Application Support/excs-build-console/keystores/excs-3a.jks</span>；如缺失，到「凭证管理」重新认领。
+            </div>
+          </div>
+          <div class="col" style="gap:var(--s-sm); width: 200px">
+            <button class="btn btn-sm">📋 复制完整日志</button>
+            <button class="btn btn-sm">📂 打开 build dir</button>
+            <a href="04-credentials.html" class="btn btn-sm" style="text-decoration:none">🔑 去凭证管理</a>
+            <button class="btn btn-sm">📋 抄给 Claude</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">10:42:20</span>
+      <div>
+        <div class="target">exhibit-win-x64 + Inno <span class="text-3 text-sm">@ 50.155</span></div>
+        <div class="meta mono">v0.9.10 · 2m 18s · 03-Windows/ExCS-Exhibit-Setup-x64.exe (142 MB)</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">09:15:33</span>
+      <div>
+        <div class="target">control-android</div>
+        <div class="meta mono">v2.2.4+29 · 14.2s · MD5 命中 -3A · 05-Android/ExCS-Control.apk (68 MB)</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <!-- 昨天 -->
+    <div class="day-header">2026-05-04 · 昨天 · 3 项</div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">18:55:40</span>
+      <div>
+        <div class="target">exhibit-linux-x64</div>
+        <div class="meta mono">v0.9.9 · 22.4s · 04-Linux/ExCS-Exhibit/ (144 MB)</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">17:12:08</span>
+      <div>
+        <div class="target">exhibit-osx-arm64 <span class="text-3 text-sm">(发布版)</span></div>
+        <div class="meta mono">v0.9.9 · 11.8s · staple ✅</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <div class="build-row">
+      <span class="dot dot-success"></span>
+      <span class="when">14:30:22</span>
+      <div>
+        <div class="target">control-ios</div>
+        <div class="meta mono">v2.2.4+28 · 1m 52s · 06-iOS/ExCS-Control.ipa (62 MB)</div>
+      </div>
+      <span class="tag tag-success">成功</span>
+      <button class="btn btn-sm">↻ 重跑</button>
+    </div>
+
+    <div class="row mt-lg" style="justify-content:center">
+      <button class="btn">加载更早 76 项 ↓</button>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

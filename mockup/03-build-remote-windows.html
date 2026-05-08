@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>远程 Windows — ExCS Build Console</title>
+<link rel="stylesheet" href="_shared.css">
+<style>
+  .host-card {
+    border: 2px solid var(--c-border-light);
+    border-radius: var(--r-md);
+    padding: var(--s-md);
+    cursor: pointer;
+    transition: all 0.15s;
+    background: var(--c-bg);
+  }
+  .host-card:hover { border-color: var(--c-primary-border); }
+  .host-card.selected { border-color: var(--c-primary); background: var(--c-primary-bg); }
+  .host-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s-md); }
+  .host-checks { display: flex; gap: var(--s-md); margin-top: var(--s-sm); font-size: 11px; flex-wrap: wrap; }
+  .host-checks .chk { display: flex; align-items: center; gap: 4px; color: var(--c-text-3); }
+  .flow-diagram {
+    display: grid;
+    grid-template-columns: 1fr 32px 1fr 32px 1fr;
+    align-items: stretch;
+    gap: var(--s-sm);
+    margin: var(--s-md) 0;
+  }
+  .flow-step {
+    background: var(--c-bg-elevated);
+    border: 1px solid var(--c-border-light);
+    border-radius: var(--r-md);
+    padding: var(--s-md);
+    text-align: center;
+    font-size: 12px;
+  }
+  .flow-step.done { background: var(--c-success-bg); border-color: #b7eb8f; }
+  .flow-step.running { background: var(--c-primary-bg); border-color: var(--c-primary-border); animation: pulse 1.5s ease-in-out infinite; }
+  .flow-step .icon { font-size: 22px; margin-bottom: 4px; }
+  .flow-step .title { font-weight: 500; }
+  .flow-step .meta { color: var(--c-text-3); margin-top: 2px; font-family: var(--f-mono); font-size: 10px; }
+  .flow-arrow { display: flex; align-items: center; justify-content: center; color: var(--c-text-3); font-size: 18px; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <header class="topbar">
+    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="right">
+      <span class="text-3 text-sm">本机：FRyan-MBP</span>
+      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <a href="01-dashboard.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="02-build-local.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔨</span><span>本机构建</span></a>
+    <div class="nav-item active"><span class="icon">🌐</span><span>远程 Windows</span></div>
+    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
+    <a href="05-history.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">📜</span><span>构建历史</span></a>
+  </nav>
+
+  <main class="main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">远程 Windows</div>
+        <div class="page-subtitle">纯 SSH 流（rsync / SSH / SCP，零 git 操作）· 触发 Inno Setup 出 .exe 安装包</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm">+ 新增 Host</button>
+      </div>
+    </div>
+
+    <!-- Hosts -->
+    <div class="card">
+      <div class="card-title">
+        <span>🖥 Windows 主机（2）</span>
+        <span class="meta">SSH key 仅存路径，私钥本体在 Keychain</span>
+      </div>
+      <div class="host-grid">
+        <div class="host-card selected">
+          <div class="row-between">
+            <strong>FRYAN-SEi14（公司）</strong>
+            <span class="tag tag-success">在线</span>
+          </div>
+          <div class="text-sm text-3 mono mt-sm">ryanq@192.168.50.155</div>
+          <div class="text-xs text-3 mono">远程工作目录: C:/Users/ryanq/ExCS-build/</div>
+          <div class="host-checks">
+            <span class="chk"><span class="dot dot-success"></span>ping 4ms</span>
+            <span class="chk"><span class="dot dot-success"></span>SSH OK</span>
+            <span class="chk"><span class="dot dot-success"></span>ISCC.exe 6.3</span>
+            <span class="chk"><span class="dot dot-success"></span>磁盘 240 GB</span>
+          </div>
+        </div>
+        <div class="host-card">
+          <div class="row-between">
+            <strong>FRYAN-HOME-PC（家）</strong>
+            <span class="tag">离线</span>
+          </div>
+          <div class="text-sm text-3 mono mt-sm">fryan@192.168.43.73</div>
+          <div class="text-xs text-3 mono">远程工作目录: C:/Users/fryan/ExCS-build/</div>
+          <div class="host-checks">
+            <span class="chk"><span class="dot dot-error"></span>无法 ping</span>
+            <span class="chk text-3">SSH 未尝试</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 触发面板 -->
+    <div class="card">
+      <div class="card-title">
+        <span>⚡ 触发构建 — FRYAN-SEi14</span>
+      </div>
+      <div class="row" style="gap:var(--s-md);align-items:flex-end;flex-wrap:wrap">
+        <div class="form-row" style="flex:1;min-width:240px;margin:0">
+          <label class="form-label">Target</label>
+          <select class="form-select">
+            <option>展厅 Windows x64 + Inno（exhibit-win-x64）</option>
+            <option>中控 Windows x64 + Inno（control-win-x64）</option>
+          </select>
+        </div>
+        <div class="form-row" style="width:140px;margin:0">
+          <label class="form-label">App 版本号</label>
+          <input class="form-input mono" value="0.9.10" />
+          <div class="form-help">默认从 csproj 读</div>
+        </div>
+        <button class="btn btn-primary btn-lg">▶ 触发构建</button>
+      </div>
+    </div>
+
+    <!-- 流程进行中 -->
+    <div class="card">
+      <div class="card-title">
+        <span>🔄 当前任务 — exhibit-win-x64 + Inno</span>
+        <span class="meta"><span class="dot dot-pending"></span>步骤 3 / 5 · 已 47s</span>
+      </div>
+
+      <div class="flow-diagram">
+        <div class="flow-step done">
+          <div class="icon">🔨</div>
+          <div class="title">本机 dotnet publish</div>
+          <div class="meta">22.4s · 144 MB</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step done">
+          <div class="icon">📤</div>
+          <div class="title">rsync over SSH</div>
+          <div class="meta">14.8s · 144→14 MB Δ</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step running">
+          <div class="icon">⚙️</div>
+          <div class="title">SSH iscc</div>
+          <div class="meta">9.2s 运行中</div>
+        </div>
+      </div>
+      <div class="flow-diagram">
+        <div class="flow-step">
+          <div class="icon">📥</div>
+          <div class="title text-3">SCP 拉回</div>
+          <div class="meta">待执行</div>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="icon">📝</div>
+          <div class="title text-3">写日志 + 校验</div>
+          <div class="meta">待执行</div>
+        </div>
+        <div class="flow-arrow"></div>
+        <div></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row-between" style="margin-bottom:var(--s-sm)">
+        <div class="text-sm text-3">📟 SSH stdout · <span class="mono">pwsh.exe -File build-exhibit-installer.ps1</span></div>
+        <div class="row text-sm">
+          <button class="btn btn-sm">⏸ 暂停</button>
+          <button class="btn btn-sm">📋 复制</button>
+        </div>
+      </div>
+      <div class="terminal">
+<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> Using ISCC: C:\Program Files (x86)\Inno Setup 6\ISCC.exe
+<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> SourceDir: C:/Users/ryanq/ExCS-build/ExCS-Exhibit
+<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> OutputDir: C:/Users/ryanq/ExCS-build/out
+<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> AppVersion: 0.9.10
+<span class="ts">14:42:19</span> <span class="info">[ssh:50.155]</span> Inno Setup 6 Compiler
+<span class="ts">14:42:19</span> <span class="info">[ssh:50.155]</span> Compiler IDE Version: (a)
+<span class="ts">14:42:20</span> Reading file ExCS-Exhibit.iss
+<span class="ts">14:42:20</span> Compiling...
+<span class="ts">14:42:21</span> Files: 251/251 added
+<span class="ts">14:42:25</span> Compressing... 38% <span style="animation:pulse 1s infinite">▊</span>
+      </div>
+    </div>
+
+    <!-- 安全提示 -->
+    <div class="banner banner-info">
+      <span class="icon">ℹ️</span>
+      <div class="body">
+        <strong>纯 SSH，零 git。</strong> 工具只走 SSH/SCP/rsync 触发 Inno Setup，不调用 git pull / push；远程工作目录 <span class="mono">C:/Users/ryanq/ExCS-build/</span> 与远程机自身的 <span class="mono">005-ExCS/</span> 仓完全隔离。
+      </div>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Dashboard — ExCS Build Console</title>
+<link rel="stylesheet" href="_shared.css">
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="right">
+      <span class="text-3 text-sm">本机：FRyan-MBP</span>
+      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+    </div>
+  </header>
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="nav-item active"><span class="icon">🏠</span><span>Dashboard</span></div>
+    <a href="02-build-local.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔨</span><span>本机构建</span></a>
+    <a href="03-build-remote-windows.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🌐</span><span>远程 Windows</span></a>
+    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
+    <a href="05-history.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">📜</span><span>构建历史</span></a>
+    <div class="nav-section">环境</div>
+    <div class="nav-item"><span class="icon">📁</span><span class="text-sm">10-publish/</span></div>
+    <div class="nav-item"><span class="icon">📝</span><span class="text-sm">build-console-log</span></div>
+    <div class="nav-item"><span class="icon">⚙️</span><span class="text-sm">设置</span></div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-subtitle">本机自用 · 无云端 · 最近 7 天 12 次构建（11 ✅ / 1 ❌）</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm">🔄 刷新版本</button>
+      </div>
+    </div>
+
+    <!-- 凭证轮换提醒 -->
+    <div class="banner banner-warning">
+      <span class="icon">⚠️</span>
+      <div class="body">
+        <strong>1 项凭证待复审</strong> ：Apple Developer ID 证书将于 89 天后过期（2026-08-02）。
+        <span class="text-3 text-sm">最后加密备份：23 天前</span>
+      </div>
+      <div class="actions">
+        <a href="04-credentials.html" class="btn btn-sm">去查看</a>
+      </div>
+    </div>
+
+    <!-- 状态四件套 -->
+    <div class="card">
+      <div class="card-title">
+        <span>📊 当前状态</span>
+        <span class="meta">从 pubspec.yaml / *.csproj / 10-publish 实时读取</span>
+      </div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="stat-label">中控 App</div>
+          <div class="stat-value">v2.2.4+29</div>
+          <div class="stat-meta">05-control-app/pubspec.yaml · 2 天前 bump</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">展厅 App</div>
+          <div class="stat-value">v0.9.10</div>
+          <div class="stat-meta">06-exhibit-app · 3 小时前 bump</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">上次构建</div>
+          <div class="stat-value" style="font-size:14px;line-height:1.5;color:var(--c-success)">✅ exhibit-osx-arm64</div>
+          <div class="stat-meta">12.1s · 14:32 · 310 MB · staple-ok</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">凭证状态</div>
+          <div class="stat-value" style="font-size:14px;line-height:1.5;color:var(--c-warning)">⚠ 1 项待复审</div>
+          <div class="stat-meta">7 项已配置 · age 备份 23 天前</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 高频动作 -->
+    <div class="card">
+      <div class="card-title">⚡ 高频动作</div>
+      <div class="row" style="flex-wrap:wrap;gap:var(--s-sm)">
+        <button class="btn btn-primary">🍎 中控 macOS 发布版</button>
+        <button class="btn btn-primary">🍎 展厅 macOS 发布版</button>
+        <button class="btn">🤖 中控 Android APK</button>
+        <button class="btn">📱 中控 iOS IPA</button>
+        <button class="btn">🪟 展厅 Windows × 50.155</button>
+        <button class="btn">🐧 展厅 Linux x64</button>
+      </div>
+      <div class="form-help mt-md">点击 → 跳到「本机构建」/「远程 Windows」预选好 target，再确认 → 跑。</div>
+    </div>
+
+    <!-- 双列 -->
+    <div class="split-2">
+      <!-- 最近构建 -->
+      <div class="card">
+        <div class="card-title">
+          <span>📜 最近构建</span>
+          <a href="05-history.html" class="meta">查看全部 →</a>
+        </div>
+        <table class="tbl">
+          <tbody>
+            <tr>
+              <td><span class="dot dot-success"></span></td>
+              <td><span class="mono">14:32</span></td>
+              <td>exhibit-osx-arm64</td>
+              <td class="mono text-3">v0.9.10</td>
+              <td class="mono text-3">12.1s</td>
+            </tr>
+            <tr>
+              <td><span class="dot dot-success"></span></td>
+              <td><span class="mono">14:25</span></td>
+              <td>control-macos</td>
+              <td class="mono text-3">v2.2.4+29</td>
+              <td class="mono text-3">8.3s</td>
+            </tr>
+            <tr>
+              <td><span class="dot dot-error"></span></td>
+              <td><span class="mono">11:08</span></td>
+              <td>control-android</td>
+              <td class="mono text-3">v2.2.4+29</td>
+              <td class="mono text-3">— MD5 不匹配</td>
+            </tr>
+            <tr>
+              <td><span class="dot dot-success"></span></td>
+              <td><span class="mono">10:42</span></td>
+              <td>exhibit-win-x64 + Inno</td>
+              <td class="mono text-3">v0.9.10</td>
+              <td class="mono text-3">2m 18s</td>
+            </tr>
+            <tr>
+              <td><span class="dot dot-success"></span></td>
+              <td><span class="mono">昨 18:55</span></td>
+              <td>exhibit-linux-x64</td>
+              <td class="mono text-3">v0.9.9</td>
+              <td class="mono text-3">22.4s</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 10-publish 当前产物 -->
+      <div class="card">
+        <div class="card-title">
+          <span>📦 当前产物 (10-publish/)</span>
+          <span class="meta">8 项 · 共 1.2 GB</span>
+        </div>
+        <table class="tbl">
+          <tbody>
+            <tr>
+              <td>🍎</td>
+              <td><span class="mono">02-macOS/ExCS-Control.app</span></td>
+              <td class="mono text-3 text-sm">87 MB</td>
+              <td><span class="tag tag-success">signed</span></td>
+            </tr>
+            <tr>
+              <td>🍎</td>
+              <td><span class="mono">02-macOS/ExCS-Control-arm64.dmg</span></td>
+              <td class="mono text-3 text-sm">42 MB</td>
+              <td><span class="tag tag-success">staple</span></td>
+            </tr>
+            <tr>
+              <td>🍎</td>
+              <td><span class="mono">02-macOS/ExCS-Exhibit.app</span></td>
+              <td class="mono text-3 text-sm">310 MB</td>
+              <td><span class="tag tag-success">signed</span></td>
+            </tr>
+            <tr>
+              <td>🤖</td>
+              <td><span class="mono">05-Android/ExCS-Control.apk</span></td>
+              <td class="mono text-3 text-sm">68 MB</td>
+              <td><span class="tag tag-warning">MD5 异常</span></td>
+            </tr>
+            <tr>
+              <td>🪟</td>
+              <td><span class="mono">03-Windows/ExCS-Exhibit-Setup-x64.exe</span></td>
+              <td class="mono text-3 text-sm">142 MB</td>
+              <td><span class="tag">unsigned</span></td>
+            </tr>
+            <tr>
+              <td>🐧</td>
+              <td><span class="mono">04-Linux/ExCS-Exhibit/</span></td>
+              <td class="mono text-3 text-sm">144 MB</td>
+              <td><span class="tag">dir</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>

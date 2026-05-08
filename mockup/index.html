@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>ExCS Build Console — Mockup 索引</title>
+<link rel="stylesheet" href="_shared.css">
+<style>
+  body { background: var(--c-bg-layout); padding: var(--s-2xl); }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  .hero {
+    background: var(--c-bg);
+    border-radius: var(--r-lg);
+    padding: var(--s-xl);
+    margin-bottom: var(--s-xl);
+    border: 1px solid var(--c-border-light);
+  }
+  .hero h1 { font-size: 24px; margin-bottom: var(--s-sm); }
+  .hero .meta { color: var(--c-text-3); font-size: 13px; }
+  .hero .tags { margin-top: var(--s-md); display: flex; gap: var(--s-sm); flex-wrap: wrap; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: var(--s-lg);
+  }
+  .page-card {
+    background: var(--c-bg);
+    border: 1px solid var(--c-border-light);
+    border-radius: var(--r-lg);
+    padding: var(--s-lg);
+    text-decoration: none;
+    color: var(--c-text);
+    display: block;
+    transition: all 0.15s;
+  }
+  .page-card:hover {
+    border-color: var(--c-primary);
+    box-shadow: var(--sh-md);
+    text-decoration: none;
+    transform: translateY(-2px);
+  }
+  .page-card .num {
+    font-family: var(--f-mono);
+    font-size: 11px;
+    color: var(--c-primary);
+    background: var(--c-primary-bg);
+    padding: 2px 8px;
+    border-radius: var(--r-sm);
+    display: inline-block;
+    margin-bottom: var(--s-sm);
+  }
+  .page-card h3 { font-size: 16px; margin-bottom: var(--s-sm); }
+  .page-card p { font-size: 13px; color: var(--c-text-2); line-height: 1.6; }
+  .page-card .focus { margin-top: var(--s-md); font-size: 11px; color: var(--c-text-3); border-top: 1px solid var(--c-border-light); padding-top: var(--s-sm); }
+  .legend { background: var(--c-bg); border: 1px solid var(--c-border-light); border-radius: var(--r-lg); padding: var(--s-lg); margin-top: var(--s-xl); }
+  .legend h2 { font-size: 14px; margin-bottom: var(--s-md); }
+  .legend ul { list-style: none; padding-left: 0; font-size: 13px; color: var(--c-text-2); }
+  .legend li { padding: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <h1>ExCS Build Console — UI Mockup v0.1</h1>
+    <div class="meta">资深 PM/UX 视角 · antd 5.x token · macOS 工具感紧凑布局 · 2026-05-05 草稿</div>
+    <div class="tags">
+      <span class="tag tag-primary">PRD v0.2</span>
+      <span class="tag">Tier 1.5 工作流 · Step 1.5</span>
+      <span class="tag tag-warning">待评审</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <a href="01-dashboard.html" class="page-card">
+      <span class="num">01</span>
+      <h3>🏠 Dashboard</h3>
+      <p>30 秒看清两端版本、上次构建、当前可执行动作。三个 quick CTA 直达高频构建。</p>
+      <div class="focus">焦点：状态密度 + 一键最高频动作</div>
+    </a>
+
+    <a href="02-build-local.html" class="page-card">
+      <span class="num">02</span>
+      <h3>🔨 本机构建</h3>
+      <p>左侧勾 target，右侧实时日志（stages + terminal 双栏）。底部 sticky 暂停 / 复制 / 存盘。</p>
+      <div class="focus">焦点：进度可视化 + 失败可复制</div>
+    </a>
+
+    <a href="03-build-remote-windows.html" class="page-card">
+      <span class="num">03</span>
+      <h3>🌐 远程 Windows</h3>
+      <p>Hosts 管理 + 健康检查 + 纯 SSH 触发流（rsync → SSH iscc → SCP back）可视化。</p>
+      <div class="focus">焦点：流程可见 + Host 切换流畅</div>
+    </a>
+
+    <a href="04-credentials.html" class="page-card">
+      <span class="num">04</span>
+      <h3>🔑 凭证管理</h3>
+      <p>痛点直击 keystore 丢失教训。Keychain 列表 + MD5 强校验 + age 加密备份 + 轮换提醒。</p>
+      <div class="focus">焦点：防丢失 + 红线视觉化</div>
+    </a>
+
+    <a href="05-history.html" class="page-card">
+      <span class="num">05</span>
+      <h3>📜 构建历史</h3>
+      <p>时间线 list + 过滤器 + 失败展开 + 一键重跑。</p>
+      <div class="focus">焦点：可追溯 + 失败诊断</div>
+    </a>
+
+    <a href="04-credentials.html#wizard" class="page-card">
+      <span class="num">04a</span>
+      <h3>🪄 凭证导入向导</h3>
+      <p>首次启动扫描 ~/.ssh / 09-deploy/secrets / Keychain，逐条认领 + 强制 MD5 校验。</p>
+      <div class="focus">焦点：onboarding 不教学，只认领</div>
+    </a>
+  </div>
+
+  <div class="legend">
+    <h2>设计 token 速查</h2>
+    <ul>
+      <li><span class="dot dot-success"></span>成功 / 已签名 / 备案 OK</li>
+      <li><span class="dot dot-warning"></span>警告 / 待轮换 / 备份过期</li>
+      <li><span class="dot dot-error"></span>失败 / 未备份 / MD5 不匹配</li>
+      <li><span class="dot dot-pending"></span>进行中（呼吸动画）</li>
+      <li>等宽字体（SF Mono）：版本号 / MD5 / 路径 / 日志 — <code>v2.2.4+29</code> · <code>734b998fd0d4e94969c6a807e8a20a13</code></li>
+    </ul>
+  </div>
+
+</div>
+</body>
+</html>

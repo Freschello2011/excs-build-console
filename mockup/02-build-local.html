@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>本机构建 — ExCS Build Console</title>
+<link rel="stylesheet" href="_shared.css">
+<style>
+  .target-group { margin-bottom: var(--s-md); }
+  .target-group-title { font-size: 12px; color: var(--c-text-3); margin-bottom: var(--s-sm); text-transform: uppercase; letter-spacing: 0.5px; }
+  .release-toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--s-sm);
+    padding: var(--s-sm) var(--s-md);
+    background: var(--c-warning-bg);
+    border: 1px solid #ffe58f;
+    border-radius: var(--r-md);
+    margin-bottom: var(--s-md);
+    font-size: 12px;
+  }
+  .sticky-controls {
+    position: sticky;
+    bottom: 0;
+    background: var(--c-bg);
+    border-top: 1px solid var(--c-border-light);
+    padding: var(--s-md) var(--s-lg);
+    margin: var(--s-lg) calc(-1 * var(--s-lg)) calc(-1 * var(--s-lg));
+    display: flex;
+    align-items: center;
+    gap: var(--s-sm);
+    border-bottom-left-radius: var(--r-lg);
+    border-bottom-right-radius: var(--r-lg);
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <header class="topbar">
+    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="right">
+      <span class="text-3 text-sm">本机：FRyan-MBP</span>
+      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+    </div>
+  </header>
+
+  <nav class="sidebar">
+    <a href="01-dashboard.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🏠</span><span>Dashboard</span></a>
+    <div class="nav-item active"><span class="icon">🔨</span><span>本机构建</span></div>
+    <a href="03-build-remote-windows.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🌐</span><span>远程 Windows</span></a>
+    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
+    <a href="05-history.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">📜</span><span>构建历史</span></a>
+  </nav>
+
+  <main class="main">
+    <div class="page-header">
+      <div>
+        <div class="page-title">本机构建</div>
+        <div class="page-subtitle">Wraps <span class="mono text-sm">09-deploy/build-publish.sh</span> + <span class="mono text-sm">release-*-macos.sh</span> · 不替代脚本</div>
+      </div>
+      <div class="row">
+        <button class="btn btn-sm">📂 打开 10-publish</button>
+        <button class="btn btn-sm">📝 打开脚本</button>
+      </div>
+    </div>
+
+    <div class="split-2">
+
+      <!-- 左：target 勾选 -->
+      <div class="card">
+        <div class="card-title">
+          <span>🎯 选择 target</span>
+          <span class="meta">已选 2</span>
+        </div>
+
+        <!-- 中控组 -->
+        <div class="target-group">
+          <div class="target-group-title">🎮 中控 App (Flutter · v2.2.4+29)</div>
+          <label class="target-row checked">
+            <input type="checkbox" checked>
+            <span class="target-id">control-macos</span>
+            <span class="target-name">macOS Desktop (arm64)</span>
+          </label>
+          <label class="target-row">
+            <input type="checkbox">
+            <span class="target-id">control-android</span>
+            <span class="target-name">Android APK + AAB</span>
+            <span class="target-hint">校验 -3A MD5</span>
+          </label>
+          <label class="target-row">
+            <input type="checkbox">
+            <span class="target-id">control-ios</span>
+            <span class="target-name">iOS IPA (App Store)</span>
+          </label>
+        </div>
+
+        <!-- 展厅组 -->
+        <div class="target-group">
+          <div class="target-group-title">🏛 展厅 App (.NET Avalonia · v0.9.10)</div>
+          <label class="target-row checked">
+            <input type="checkbox" checked>
+            <span class="target-id">exhibit-osx-arm64</span>
+            <span class="target-name">macOS arm64</span>
+          </label>
+          <label class="target-row">
+            <input type="checkbox">
+            <span class="target-id">exhibit-linux-x64</span>
+            <span class="target-name">Linux x64 (Ubuntu 24.04)</span>
+          </label>
+        </div>
+
+        <!-- 后端组 -->
+        <div class="target-group">
+          <div class="target-group-title">🌐 后端 / 前端</div>
+          <label class="target-row">
+            <input type="checkbox">
+            <span class="target-id">server</span>
+            <span class="target-name">Go server (linux/amd64)</span>
+          </label>
+          <label class="target-row">
+            <input type="checkbox">
+            <span class="target-id">admin</span>
+            <span class="target-name">前端 admin dist</span>
+          </label>
+          <label class="target-row">
+            <input type="checkbox">
+            <span class="target-id">sidecar</span>
+            <span class="target-name">SmartHome sidecar</span>
+          </label>
+        </div>
+
+        <!-- 发布版开关 -->
+        <div class="release-toggle">
+          <input type="checkbox" id="rel" checked>
+          <label for="rel" style="cursor:pointer;flex:1">
+            <strong>发布版</strong>（macOS target 自动签名 + 公证 + dmg · 2-3 分钟 / 个）
+          </label>
+        </div>
+
+        <div class="sticky-controls">
+          <button class="btn btn-primary btn-lg" style="flex:1">▶ 跑 2 个 target</button>
+          <button class="btn btn-sm" disabled>⏸ 暂停</button>
+        </div>
+      </div>
+
+      <!-- 右：实时日志 -->
+      <div class="card">
+        <div class="card-title">
+          <span>📊 实时进度</span>
+          <span class="meta"><span class="dot dot-pending"></span>运行中 · 已 4.2s</span>
+        </div>
+
+        <!-- step 进度 -->
+        <ul class="steps mt-md">
+          <li class="done">
+            <div class="step-icon">✓</div>
+            <div class="step-body">
+              <div class="step-title">环境检查 — Flutter / dotnet / xcodebuild</div>
+              <div class="step-meta">0.3s · 全部命中</div>
+            </div>
+          </li>
+          <li class="done">
+            <div class="step-icon">✓</div>
+            <div class="step-body">
+              <div class="step-title">控制台版本号 vs pubspec.yaml — control v2.2.4+29</div>
+              <div class="step-meta">0.1s · 自动校验通过</div>
+            </div>
+          </li>
+          <li class="running">
+            <div class="step-icon">◐</div>
+            <div class="step-body">
+              <div class="step-title">flutter build macos --release</div>
+              <div class="step-meta">运行中 · 3.8s · 67 / ~120 模块编译</div>
+            </div>
+          </li>
+          <li>
+            <div class="step-icon">·</div>
+            <div class="step-body">
+              <div class="step-title text-3">codesign + notarytool submit</div>
+              <div class="step-meta">待执行 · 预估 90s</div>
+            </div>
+          </li>
+          <li>
+            <div class="step-icon">·</div>
+            <div class="step-body">
+              <div class="step-title text-3">staple + verify</div>
+              <div class="step-meta">待执行 · 预估 5s</div>
+            </div>
+          </li>
+          <li>
+            <div class="step-icon">·</div>
+            <div class="step-body">
+              <div class="step-title text-3">dmg 打包 + 写 build-console-log.md</div>
+              <div class="step-meta">待执行</div>
+            </div>
+          </li>
+        </ul>
+
+        <div class="divider"></div>
+
+        <!-- 终端流 -->
+        <div class="row-between" style="margin-bottom:var(--s-sm)">
+          <div class="text-sm text-3">📟 子进程输出 · <span class="mono">release-control-macos.sh</span></div>
+          <div class="row text-sm">
+            <button class="btn btn-sm">⏸ 暂停</button>
+            <button class="btn btn-sm">📋 复制</button>
+            <button class="btn btn-sm">💾 存盘</button>
+          </div>
+        </div>
+        <div class="terminal">
+<span class="ts">14:36:02</span> <span class="info">[build]</span> 构建中控 App macOS Desktop...
+<span class="ts">14:36:02</span> Resolving dependencies... <span class="ok">Got dependencies!</span>
+<span class="ts">14:36:03</span> Running pod install... done.
+<span class="ts">14:36:05</span> <span class="ok">✓</span> Compiling Dart sources...
+<span class="ts">14:36:08</span> Building bundle
+<span class="ts">14:36:10</span> Building macOS application... 67/120
+<span class="ts">14:36:11</span> [<span class="warn">warn</span>] symbol /Applications/VLC... not yet bundled (will pick up at notarize step)
+<span class="ts">14:36:11</span> ...running native compile<span style="animation:pulse 1s infinite">▊</span>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>
