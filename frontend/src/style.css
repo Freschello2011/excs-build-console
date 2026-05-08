@@ -1,18 +1,166 @@
-/* ExCS Build Console — 全局样式
- * 设计基线：12-tools/build-console/mockup/_shared.css
- * 仅保留 antd token 之外的字体 / 等宽 / xterm 样式；颜色/间距走 antd theme token。
+/* ExCS Build Console — global styles
+ * Layered on top of antd theme tokens (theme/index.ts). This file ONLY holds
+ * what antd cannot express via tokens: font feature settings, custom utility
+ * classes, scrollbar chrome, terminal palette, drag regions.
+ *
+ * Color rule: never hard-code hex here — read from antd's CSS vars
+ * (`--quench-light-color-…` / `--quench-dark-color-…`) or from the
+ * `--app-…` aliases set on `:root` / `[data-theme="dark"]` below.
  */
 
-:root {
-  --c-term-bg: #1e1e1e;
-  --c-term-text: #d4d4d4;
-  --c-term-green: #4ec9b0;
-  --c-term-yellow: #dcdcaa;
-  --c-term-red: #f48771;
-  --c-term-dim: #6a6a6a;
+/* ============================================================================
+ * 1. THEME CSS VARS — declarative aliases that switch on [data-theme].
+ *    Components that can't reach antd tokens (e.g. the xterm wrapper, raw
+ *    SVG fills, custom borders) read these instead of hard-coding.
+ * ========================================================================= */
 
-  --f-mono: "SF Mono", "JetBrains Mono", "Menlo", Consolas, monospace;
+:root,
+[data-theme="light"] {
+  /* surfaces */
+  --app-bg-canvas:     #F4F4F7;
+  --app-bg-container:  #FFFFFF;
+  --app-bg-elevated:   #FFFFFF;
+  --app-bg-spotlight:  #26262E;
+  --app-bg-subtle:     #FAFAFB;
+
+  /* borders */
+  --app-border:        #E8E8EC;
+  --app-border-strong: #D6D6DD;
+  --app-border-faint:  #F4F4F7;
+
+  /* text */
+  --app-text:          #17171D;
+  --app-text-2:        #3F3F4A;
+  --app-text-3:        #7E7E8A;
+  --app-text-4:        #B0B0BB;
+
+  /* brand */
+  --app-quench-50:     #EFEFFE;
+  --app-quench-100:    #DEDEFC;
+  --app-quench-500:    #4F4FE5;
+  --app-quench-600:    #3F40C9;
+  --app-quench-700:    #3033A1;
+
+  /* semantic anchors */
+  --app-birch-500:     #2F9461;
+  --app-birch-bg:      #EEF7F2;
+  --app-amber-500:     #C28A3D;
+  --app-amber-bg:      #FBF6E9;
+  --app-ember-500:     #D24D5C;
+  --app-ember-bg:      #FCEFF1;
+  --app-argon-500:     #3CA9C2;
+
+  /* elevation — Apple-style soft shadows */
+  --app-shadow-flat:     none;
+  --app-shadow-raised:   0 1px 2px rgba(15, 17, 28, 0.05),
+                         0 1px 0 rgba(15, 17, 28, 0.04);
+  --app-shadow-floating: 0 1px 2px rgba(15, 17, 28, 0.06),
+                         0 4px 12px -2px rgba(15, 17, 28, 0.06);
+  --app-shadow-overlay:  0 4px 8px -2px rgba(15, 17, 28, 0.08),
+                         0 12px 24px -4px rgba(15, 17, 28, 0.10);
+  --app-shadow-deep:     0 8px 16px -4px rgba(15, 17, 28, 0.10),
+                         0 24px 48px -8px rgba(15, 17, 28, 0.16);
+
+  /* scrollbar */
+  --app-scroll-thumb:       rgba(15, 17, 28, 0.16);
+  --app-scroll-thumb-hover: rgba(15, 17, 28, 0.28);
+
+  /* terminal — stays dark even in light mode */
+  --term-bg:        #0E0E13;
+  --term-fg:        #E5E5EA;
+  --term-dim:       #5A5A66;
+  --term-quench:    #7C7CFF;
+  --term-birch:     #5BC893;
+  --term-amber:     #E8B765;
+  --term-ember:     #F07383;
+  --term-argon:     #5DC6DF;
+
+  /* spacing — 4px baseline, 7-step ramp */
+  --s-1:   4px;
+  --s-2:   8px;
+  --s-3:  12px;
+  --s-4:  16px;
+  --s-5:  20px;
+  --s-6:  24px;
+  --s-8:  32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* radii */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+
+  /* motion */
+  --ease-out:    cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.15, 1);
+  --t-fast:      120ms;
+  --t-mid:       180ms;
+  --t-slow:      280ms;
+  --t-drawer:    320ms;
+
+  /* fonts */
+  --f-sans: "SF Pro Text", -apple-system, BlinkMacSystemFont,
+            "Segoe UI Variable Text", "Segoe UI", "PingFang SC",
+            "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --f-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", "Menlo", Consolas,
+            "Liberation Mono", monospace;
+  --f-num:  "SF Pro Text", "Inter Display", -apple-system, BlinkMacSystemFont,
+            "Segoe UI Variable Text", system-ui, sans-serif;
 }
+
+[data-theme="dark"] {
+  --app-bg-canvas:     #0A0A0F;
+  --app-bg-container:  #14141B;
+  --app-bg-elevated:   #1C1C25;
+  --app-bg-spotlight:  #25252F;
+  --app-bg-subtle:     #0F0F15;
+
+  --app-border:        rgba(255, 255, 255, 0.08);
+  --app-border-strong: rgba(255, 255, 255, 0.14);
+  --app-border-faint:  rgba(255, 255, 255, 0.05);
+
+  --app-text:          #F2F2F5;
+  --app-text-2:        #B8B8C2;
+  --app-text-3:        #7E7E8A;
+  --app-text-4:        #5A5A66;
+
+  --app-quench-50:     rgba(124, 124, 255, 0.10);
+  --app-quench-100:    rgba(124, 124, 255, 0.16);
+  --app-quench-500:    #7C7CFF;
+  --app-quench-600:    #9494FF;
+  --app-quench-700:    #B8B8FF;
+
+  --app-birch-500:     #5BC893;
+  --app-birch-bg:      rgba(91, 200, 147, 0.12);
+  --app-amber-500:     #E8B765;
+  --app-amber-bg:      rgba(232, 183, 101, 0.12);
+  --app-ember-500:     #F07383;
+  --app-ember-bg:      rgba(240, 115, 131, 0.14);
+  --app-argon-500:     #5DC6DF;
+
+  --app-shadow-flat:     none;
+  --app-shadow-raised:   0 1px 2px rgba(0, 0, 0, 0.30),
+                         0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  --app-shadow-floating: 0 2px 4px rgba(0, 0, 0, 0.32),
+                         0 8px 24px -4px rgba(0, 0, 0, 0.40),
+                         0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  --app-shadow-overlay:  0 8px 16px -4px rgba(0, 0, 0, 0.42),
+                         0 24px 48px -12px rgba(0, 0, 0, 0.55),
+                         0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  --app-shadow-deep:     0 16px 32px -8px rgba(0, 0, 0, 0.48),
+                         0 32px 64px -16px rgba(0, 0, 0, 0.64),
+                         0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+
+  --app-scroll-thumb:       rgba(255, 255, 255, 0.10);
+  --app-scroll-thumb-hover: rgba(255, 255, 255, 0.20);
+}
+
+/* ============================================================================
+ * 2. RESET / BASE
+ * ========================================================================= */
 
 html, body, #root {
   height: 100%;
@@ -21,19 +169,112 @@ html, body, #root {
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
-  -webkit-font-smoothing: antialiased;
-  background: #f5f5f5;
-}
-
-.mono, code {
-  font-family: var(--f-mono);
+  font-family: var(--f-sans);
   font-size: 13px;
+  line-height: 1.54;
+  color: var(--app-text);
+  background: var(--app-bg-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  /* Apple's metric kerning + slight contextual altering — nicer at small sizes */
+  font-feature-settings: "ss01", "cv11", "calt";
+  font-variant-ligatures: common-ligatures contextual;
 }
 
-.text-mono { font-family: var(--f-mono); }
+::selection {
+  background: var(--app-quench-100);
+  color: var(--app-quench-700);
+}
+[data-theme="dark"] ::selection {
+  background: rgba(124, 124, 255, 0.32);
+  color: #FFFFFF;
+}
 
-/* hidden-inset titlebar 顶部 28px 拖动区 */
+/* ============================================================================
+ * 3. NUMERIC / MONO UTILITIES
+ *
+ * The whole point of this app is engineers staring at numbers (build durations,
+ * file sizes, MD5s, version codes). Numbers MUST line up vertically — that's
+ * what `tabular-nums` is for. Apply `.num` to any element holding a number.
+ * ========================================================================= */
+
+.num,
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1, "ss01";
+}
+
+.mono,
+code,
+kbd,
+pre {
+  font-family: var(--f-mono);
+  font-size: 12.5px;
+  font-feature-settings: "tnum" 1, "calt" 1, "ss01" 1;
+  letter-spacing: -0.01em;
+}
+
+/* Inline mono chip — for paths / IDs / hashes inside prose */
+.mono-chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-2);
+  border: 1px solid var(--app-border-faint);
+  letter-spacing: -0.01em;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  padding: 1px 5px 2px;
+  min-width: 18px;
+  justify-content: center;
+  border: 1px solid var(--app-border);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+  background: var(--app-bg-subtle);
+  color: var(--app-text-2);
+}
+
+/* ============================================================================
+ * 4. SCROLLBARS — macOS-style overlay; subtle, only on hover.
+ * ========================================================================= */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-scroll-thumb) transparent;
+}
+
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background var(--t-fast) var(--ease-out);
+}
+*:hover::-webkit-scrollbar-thumb {
+  background: var(--app-scroll-thumb);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--app-scroll-thumb-hover);
+  background-clip: padding-box;
+}
+
+/* ============================================================================
+ * 5. WAILS / macOS WINDOW CHROME — drag regions
+ * ========================================================================= */
+
 .app-drag {
   -webkit-app-region: drag;
   app-region: drag;
@@ -42,3 +283,45 @@ body {
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
+
+/* Traffic-light reservation: macOS hidden-inset titlebar leaves 76px on the
+ * left for the close/min/max buttons. The topbar must respect that. */
+.topbar-with-traffic-lights {
+  padding-left: 84px !important;
+}
+
+/* ============================================================================
+ * 6. XTERM.JS WRAPPER
+ * ========================================================================= */
+
+.xterm-host {
+  background: var(--term-bg);
+  border-radius: var(--r-md);
+  padding: 12px 14px 10px;
+  border: 1px solid transparent;
+  box-shadow: var(--app-shadow-raised);
+  font-family: var(--f-mono);
+  font-size: 12px;
+}
+
+[data-theme="dark"] .xterm-host {
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.xterm-host .xterm-viewport {
+  background: transparent !important;
+}
+
+/* ============================================================================
+ * 7. LIGHT-WEIGHT TYPE SCALE UTILITIES — Apple HIG-adapted, 7 steps.
+ *    Pair with antd's <Typography> where possible; use these for raw HTML.
+ * ========================================================================= */
+
+.t-caption  { font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.04em;  text-transform: uppercase; color: var(--app-text-3); }
+.t-footnote { font-size: 12px; line-height: 16px; font-weight: 400; letter-spacing: 0.005em; }
+.t-body     { font-size: 13px; line-height: 20px; font-weight: 400; letter-spacing: 0; }
+.t-callout  { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: -0.005em; }
+.t-headline { font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -0.008em; }
+.t-title3   { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.014em; }
+.t-title2   { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.020em; }
+.t-title1   { font-size: 28px; line-height: 34px; font-weight: 700; letter-spacing: -0.024em; }

@@ -1,199 +1,559 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8" />
 <title>Dashboard — ExCS Build Console</title>
-<link rel="stylesheet" href="_shared.css">
+<link rel="stylesheet" href="_quench.css" />
+<style>
+  /* page-specific */
+  .hero-band {
+    background:
+      radial-gradient(120% 80% at 92% -10%, rgba(124, 124, 255, 0.10) 0%, transparent 60%),
+      radial-gradient(80% 60% at 0% 110%, rgba(91, 200, 147, 0.08) 0%, transparent 60%),
+      var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: var(--r-lg);
+    padding: 20px 24px 22px;
+    margin-bottom: 16px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--app-shadow-raised);
+  }
+  .hero-band::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(var(--app-border-faint) 1px, transparent 1px);
+    background-size: 100% 24px;
+    opacity: 0.5;
+    mask-image: linear-gradient(180deg, transparent 0%, black 30%, black 70%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  .hero-band > * { position: relative; z-index: 1; }
+
+  .hero-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: end;
+  }
+  .hero-greeting {
+    font-size: 11px; font-weight: 600;
+    color: var(--app-quench-600);
+    letter-spacing: 0.06em; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .hero-title {
+    font-size: 26px;
+    font-weight: 600;
+    letter-spacing: -0.024em;
+    line-height: 1.2;
+    color: var(--app-text);
+    margin-bottom: 8px;
+  }
+  .hero-subtitle {
+    font-size: 13px;
+    color: var(--app-text-3);
+    line-height: 20px;
+  }
+  .hero-meta {
+    display: flex; align-items: center; gap: 16px;
+    margin-top: 14px;
+    font-size: 11.5px;
+    color: var(--app-text-3);
+  }
+  .hero-meta .meta-item { display: inline-flex; align-items: center; gap: 6px; }
+
+  .pill-action {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 10px 6px 8px;
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    font-size: 12px;
+    color: var(--app-text-2);
+    transition: all var(--t-fast) var(--ease-out);
+    cursor: pointer;
+  }
+  .pill-action:hover { background: var(--app-bg-subtle); border-color: var(--app-border-strong); color: var(--app-text); }
+  .pill-action .dot { box-shadow: none; }
+
+  /* === quick action grid === */
+  .qa-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .qa-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px;
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: var(--r-md);
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+    text-align: left;
+    position: relative;
+  }
+  .qa-card:hover {
+    border-color: var(--app-quench-200);
+    background: var(--app-bg-subtle);
+    transform: translateY(-1px);
+    box-shadow: var(--app-shadow-floating);
+  }
+  .qa-card .qa-glyph {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    flex-shrink: 0;
+    background: var(--app-bg-subtle);
+    border: 1px solid var(--app-border-faint);
+  }
+  .qa-card.recommended .qa-glyph {
+    background: linear-gradient(135deg, #5A5AEC 0%, #4F4FE5 100%);
+    color: white; border-color: transparent;
+    box-shadow: 0 1px 2px rgba(79, 79, 229, 0.30), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .qa-body { flex: 1; min-width: 0; }
+  .qa-title { font-size: 13px; font-weight: 550; color: var(--app-text); letter-spacing: -0.005em; }
+  .qa-meta { font-size: 11.5px; color: var(--app-text-3); margin-top: 1px; font-feature-settings: "tnum" 1; }
+  .qa-shortcut {
+    margin-left: auto;
+    opacity: 0; transition: opacity var(--t-fast);
+  }
+  .qa-card:hover .qa-shortcut { opacity: 1; }
+
+  /* === activity row === */
+  .activity-row { padding: 10px 14px; display: grid; grid-template-columns: 24px 56px 1fr auto auto; gap: 12px; align-items: center; border-bottom: 1px solid var(--app-border-faint); transition: background var(--t-fast); }
+  .activity-row:last-child { border-bottom: 0; }
+  .activity-row:hover { background: var(--app-bg-subtle); }
+  .activity-time { font-family: var(--f-mono); font-size: 11px; color: var(--app-text-3); font-variant-numeric: tabular-nums; }
+  .activity-name { font-size: 13px; font-weight: 500; }
+  .activity-meta { font-size: 11.5px; color: var(--app-text-3); margin-top: 1px; font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+  .activity-duration { font-family: var(--f-mono); font-size: 12px; color: var(--app-text-2); font-variant-numeric: tabular-nums; }
+
+  /* === artifact row === */
+  .artifact-row {
+    padding: 11px 14px;
+    display: grid;
+    grid-template-columns: 28px 1fr auto auto;
+    gap: 12px;
+    align-items: center;
+    border-bottom: 1px solid var(--app-border-faint);
+  }
+  .artifact-row:last-child { border-bottom: 0; }
+  .artifact-glyph { width: 28px; height: 28px; border-radius: 6px; background: var(--app-bg-subtle); display: grid; place-items: center; color: var(--app-text-2); border: 1px solid var(--app-border-faint); }
+  .artifact-path { font-family: var(--f-mono); font-size: 11.5px; color: var(--app-text); letter-spacing: -0.01em; }
+  .artifact-meta { font-family: var(--f-mono); font-size: 10.5px; color: var(--app-text-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .artifact-size { font-family: var(--f-mono); font-size: 11.5px; color: var(--app-text-2); font-variant-numeric: tabular-nums; }
+
+  /* === sparkline === */
+  .spark-card { padding: 14px 18px 16px; }
+  .spark-row { display: flex; align-items: baseline; gap: 8px; }
+  .spark-row .num { font-size: 22px; font-weight: 600; letter-spacing: -0.020em; }
+  .spark-row .delta { font-size: 11.5px; }
+  .spark-svg { display: block; width: 100%; height: 36px; margin-top: 8px; }
+  .spark-axis { font-size: 10.5px; color: var(--app-text-4); margin-top: 4px; display: flex; justify-content: space-between; font-family: var(--f-mono); }
+</style>
 </head>
 <body>
+
+<!-- Inline icon library -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="m13 4 7 7-3 3-7-7zM10 11 4 17a2 2 0 1 0 3 3l6-6"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 17a5 5 0 1 1 1.2-9.85A6 6 0 0 1 19 11a4 4 0 0 1 0 8H7"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 8.5a4.5 4.5 0 1 1-3.74 7.02L7 20H4v-3l4.48-4.48A4.5 4.5 0 0 1 14.5 8.5Zm.5 3.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6"/></symbol>
+    <symbol id="i-cog" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="m19.4 15-.8 1.4 1.5 1.5-1.4 2.4-2.1-.6-1.4.8-.5 2.1H12 9.3l-.5-2.1-1.4-.8-2.1.6-1.4-2.4 1.5-1.5L4.6 15l-2-.6V9.6l2-.6.8-1.4-1.5-1.5L5.3 3.7l2.1.6 1.4-.8.5-2.1h5.4l.5 2.1 1.4.8 2.1-.6 1.4 2.4-1.5 1.5.8 1.4 2 .6v4.8z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6M5 14a8 8 0 0 0 14 4M19 10A8 8 0 0 0 5 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 3 2.5 20h19zM12 9v5M12 17.5v.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m4 12 5 5 11-12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5v14l12-7z"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5M21 8l-9 5M12 13v8"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.7c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.4 1-4.3 2.6-1.8 3.2-.5 7.9 1.3 10.5.9 1.3 1.9 2.7 3.3 2.6 1.3 0 1.9-.8 3.5-.8 1.6 0 2.1.8 3.5.8 1.5 0 2.4-1.3 3.3-2.6 1-1.5 1.5-3 1.5-3.1-.1 0-2.8-1.1-2.8-4.1zM13.6 4.5c.7-.9 1.2-2.1 1.1-3.3-1.1.1-2.4.7-3.1 1.6-.7.8-1.3 2.1-1.1 3.3 1.2.1 2.4-.6 3.1-1.6z"/></symbol>
+    <symbol id="i-android" viewBox="0 0 24 24"><path fill="currentColor" d="M6 10v7h12v-7zM5 9h14a3 3 0 0 0-2-2.8L18.5 4l-.9-.5L16 6.2A6.4 6.4 0 0 0 12 5a6.4 6.4 0 0 0-4 1.2L6.4 3.5l-.9.5L7 6.2A3 3 0 0 0 5 9zM4 11v5a1 1 0 0 0 2 0v-5zm14 0v5a1 1 0 0 0 2 0v-5zM8 17.5v2.5a1 1 0 0 0 2 0v-2.5zm6 0v2.5a1 1 0 0 0 2 0v-2.5zM9 8a.6.6 0 1 0 0-1.2.6.6 0 0 0 0 1.2zm6 0a.6.6 0 1 0 0-1.2.6.6 0 0 0 0 1.2z"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 11 4.4v7.1H3zM12 4.3 21 3v8.5h-9zM3 12.5h8v7.1L3 18.5zM12 12.5h9V21l-9-1.3z"/></symbol>
+    <symbol id="i-linux" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c-2.5 0-4 1.7-4 5 0 1.5.5 2.7.5 4-1 1-2 2-2.5 3-1 1.5-2.5 4-2.5 5 0 1 1.5 2 2 2 .5 1 2 2 4.5 2h3c2.5 0 4-1 4.5-2 .5 0 2-1 2-2 0-1-1.5-3.5-2.5-5-.5-1-1.5-2-2.5-3 0-1.3.5-2.5.5-4 0-3.3-1.5-5-3.5-5zm0 2c.6 0 1 .4 1 1.5 0 .8-.4 1.5-1 1.5s-1-.7-1-1.5c0-1.1.4-1.5 1-1.5z"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 5h18v6H3zM3 13h18v6H3zM7 8h.01M7 16h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2"/></symbol>
+    <symbol id="i-cmd" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+  </defs>
+</svg>
+
 <div class="app-shell">
 
-  <!-- Topbar -->
+  <!-- ===== TOPBAR ===== -->
   <header class="topbar">
-    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span>ExCS Build Console</span>
+      <span class="brand-version num">0.2.0</span>
+    </div>
+
+    <span class="topbar-status">
+      <span class="dot"></span>
+      <span>FRyan-MBP · 在线</span>
+    </span>
+
     <div class="right">
-      <span class="text-3 text-sm">本机：FRyan-MBP</span>
-      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+      <span class="t-footnote text-3"><span class="kbd">⌘</span> <span class="kbd">K</span> 命令面板</span>
+      <span class="theme-toggle">
+        <button class="active" title="Light">☀</button>
+        <button onclick="document.documentElement.setAttribute('data-theme','dark'); this.classList.add('active'); this.previousElementSibling.classList.remove('active');" title="Dark">☾</button>
+      </span>
+      <button class="topbar-icon-btn" title="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="topbar-icon-btn" title="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
     </div>
   </header>
 
-  <!-- Sidebar -->
+  <!-- ===== SIDEBAR ===== -->
   <nav class="sidebar">
-    <div class="nav-item active"><span class="icon">🏠</span><span>Dashboard</span></div>
-    <a href="02-build-local.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔨</span><span>本机构建</span></a>
-    <a href="03-build-remote-windows.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🌐</span><span>远程 Windows</span></a>
-    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
-    <a href="05-history.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">📜</span><span>构建历史</span></a>
+    <div class="nav-section">工作台</div>
+    <a class="nav-item active">
+      <span class="nav-icon"><svg class="icon"><use href="#i-home"/></svg></span>
+      <span class="nav-label">Dashboard</span>
+    </a>
+    <a href="02-build-local.html" class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-hammer"/></svg></span>
+      <span class="nav-label">本机构建</span>
+      <span class="kbd">⌘1</span>
+    </a>
+    <a href="03-build-remote-windows.html" class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-cloud"/></svg></span>
+      <span class="nav-label">远程 Windows</span>
+      <span class="kbd">⌘2</span>
+    </a>
+    <a href="04-credentials.html" class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-key"/></svg></span>
+      <span class="nav-label">凭证管理</span>
+      <span class="nav-badge num">1</span>
+    </a>
+    <a href="05-history.html" class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-history"/></svg></span>
+      <span class="nav-label">构建历史</span>
+    </a>
+
     <div class="nav-section">环境</div>
-    <div class="nav-item"><span class="icon">📁</span><span class="text-sm">10-publish/</span></div>
-    <div class="nav-item"><span class="icon">📝</span><span class="text-sm">build-console-log</span></div>
-    <div class="nav-item"><span class="icon">⚙️</span><span class="text-sm">设置</span></div>
+    <a class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-folder"/></svg></span>
+      <span class="nav-label">10-publish</span>
+      <span class="nav-meta">1.2G</span>
+    </a>
+    <a class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-doc"/></svg></span>
+      <span class="nav-label">构建日志</span>
+    </a>
+    <a class="nav-item">
+      <span class="nav-icon"><svg class="icon"><use href="#i-cog"/></svg></span>
+      <span class="nav-label">设置</span>
+    </a>
+
+    <div class="sidebar-footer">
+      <span class="host-dot"></span>
+      <div>
+        <div style="color: var(--app-text-2); font-weight: 500;">FRyan-MBP</div>
+        <div class="num">Apple M2 Pro · 16 GB</div>
+      </div>
+    </div>
   </nav>
 
-  <!-- Main -->
+  <!-- ===== MAIN ===== -->
   <main class="main">
 
-    <div class="page-header">
-      <div>
-        <div class="page-title">Dashboard</div>
-        <div class="page-subtitle">本机自用 · 无云端 · 最近 7 天 12 次构建（11 ✅ / 1 ❌）</div>
-      </div>
-      <div class="row">
-        <button class="btn btn-sm">🔄 刷新版本</button>
-      </div>
-    </div>
-
-    <!-- 凭证轮换提醒 -->
-    <div class="banner banner-warning">
-      <span class="icon">⚠️</span>
-      <div class="body">
-        <strong>1 项凭证待复审</strong> ：Apple Developer ID 证书将于 89 天后过期（2026-08-02）。
-        <span class="text-3 text-sm">最后加密备份：23 天前</span>
-      </div>
-      <div class="actions">
-        <a href="04-credentials.html" class="btn btn-sm">去查看</a>
-      </div>
-    </div>
-
-    <!-- 状态四件套 -->
-    <div class="card">
-      <div class="card-title">
-        <span>📊 当前状态</span>
-        <span class="meta">从 pubspec.yaml / *.csproj / 10-publish 实时读取</span>
-      </div>
-      <div class="stat-grid">
-        <div class="stat">
-          <div class="stat-label">中控 App</div>
-          <div class="stat-value">v2.2.4+29</div>
-          <div class="stat-meta">05-control-app/pubspec.yaml · 2 天前 bump</div>
+    <!-- HERO -->
+    <div class="hero-band">
+      <div class="hero-row">
+        <div>
+          <div class="hero-greeting">周五 · 14:32</div>
+          <div class="hero-title">一切就绪。</div>
+          <div class="hero-subtitle">最近 7 天 12 次构建（11 ✅ / 1 ❌），平均耗时 18.2 秒。下一项凭证 89 天后到期。</div>
+          <div class="hero-meta">
+            <span class="meta-item"><span class="dot dot-success" style="width:6px;height:6px;box-shadow:none"></span>构建守护进程在线</span>
+            <span class="meta-item"><span class="dot dot-success" style="width:6px;height:6px;box-shadow:none"></span>Keychain 已解锁</span>
+            <span class="meta-item"><span class="dot dot-warning" style="width:6px;height:6px;box-shadow:none"></span>1 项凭证待复审</span>
+          </div>
         </div>
-        <div class="stat">
-          <div class="stat-label">展厅 App</div>
-          <div class="stat-value">v0.9.10</div>
-          <div class="stat-meta">06-exhibit-app · 3 小时前 bump</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">上次构建</div>
-          <div class="stat-value" style="font-size:14px;line-height:1.5;color:var(--c-success)">✅ exhibit-osx-arm64</div>
-          <div class="stat-meta">12.1s · 14:32 · 310 MB · staple-ok</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">凭证状态</div>
-          <div class="stat-value" style="font-size:14px;line-height:1.5;color:var(--c-warning)">⚠ 1 项待复审</div>
-          <div class="stat-meta">7 项已配置 · age 备份 23 天前</div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button class="btn"><svg class="icon"><use href="#i-refresh"/></svg>同步版本</button>
+          <button class="btn btn-primary"><svg class="icon"><use href="#i-bolt"/></svg>新建构建<span class="kbd" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.24);color:rgba(255,255,255,0.85)">⌘N</span></button>
         </div>
       </div>
     </div>
 
-    <!-- 高频动作 -->
-    <div class="card">
-      <div class="card-title">⚡ 高频动作</div>
-      <div class="row" style="flex-wrap:wrap;gap:var(--s-sm)">
-        <button class="btn btn-primary">🍎 中控 macOS 发布版</button>
-        <button class="btn btn-primary">🍎 展厅 macOS 发布版</button>
-        <button class="btn">🤖 中控 Android APK</button>
-        <button class="btn">📱 中控 iOS IPA</button>
-        <button class="btn">🪟 展厅 Windows × 50.155</button>
-        <button class="btn">🐧 展厅 Linux x64</button>
+    <!-- CRED BANNER -->
+    <div class="banner warning">
+      <span class="banner-icon"><svg class="icon"><use href="#i-warn"/></svg></span>
+      <div class="banner-body">
+        <strong>1 项凭证待复审</strong> &nbsp;Apple Developer ID 证书将于 <span class="num">89</span> 天后过期 (2026-08-02) · 加密备份 <span class="num">23</span> 天前
       </div>
-      <div class="form-help mt-md">点击 → 跳到「本机构建」/「远程 Windows」预选好 target，再确认 → 跑。</div>
+      <div class="banner-actions">
+        <a href="04-credentials.html" class="btn btn-sm">查看</a>
+        <button class="btn btn-sm">立即备份</button>
+      </div>
     </div>
 
-    <!-- 双列 -->
-    <div class="split-2">
-      <!-- 最近构建 -->
+    <!-- STATS -->
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="stat-label">中控 App</div>
+        <div class="stat-value mono">v2.2.4<span style="color:var(--app-text-3)">+29</span></div>
+        <div class="stat-meta">05-control-app · 2 天前 bump</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">展厅 App</div>
+        <div class="stat-value mono">v0.9.10</div>
+        <div class="stat-meta">06-exhibit-app · 3 小时前 bump</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">上次构建</div>
+        <div class="stat-value text-success" style="font-size:15px; line-height:28px; letter-spacing:-0.005em">✓ exhibit-osx-arm64</div>
+        <div class="stat-meta"><span class="num">12.1s</span> · 14:32 · <span class="num">310 MB</span> · staple-ok</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">凭证状态</div>
+        <div class="stat-value text-warning" style="font-size:15px; line-height:28px">⚠ 1 项待复审</div>
+        <div class="stat-meta">7 项已配置 · age 备份 23 天前</div>
+      </div>
+    </div>
+
+    <!-- QUICK ACTIONS -->
+    <div class="card mt-6">
+      <div class="card-header">
+        <svg class="icon" style="color:var(--app-quench-500)"><use href="#i-bolt"/></svg>
+        <div class="card-title-text">高频动作</div>
+        <div class="card-meta">按使用频次排序 · 7 天内 ▾</div>
+      </div>
+      <div class="card-body">
+        <div class="qa-grid">
+          <button class="qa-card recommended">
+            <span class="qa-glyph"><svg class="icon"><use href="#i-apple"/></svg></span>
+            <div class="qa-body">
+              <div class="qa-title">中控 macOS 发布版</div>
+              <div class="qa-meta">control-macos-arm64 · <span class="num">~8s</span> · 12 次/周</div>
+            </div>
+            <span class="qa-shortcut kbd">⌘1</span>
+          </button>
+          <button class="qa-card recommended">
+            <span class="qa-glyph"><svg class="icon"><use href="#i-apple"/></svg></span>
+            <div class="qa-body">
+              <div class="qa-title">展厅 macOS 发布版</div>
+              <div class="qa-meta">exhibit-osx-arm64 · <span class="num">~12s</span> · 9 次/周</div>
+            </div>
+            <span class="qa-shortcut kbd">⌘2</span>
+          </button>
+          <button class="qa-card">
+            <span class="qa-glyph"><svg class="icon"><use href="#i-android"/></svg></span>
+            <div class="qa-body">
+              <div class="qa-title">中控 Android APK</div>
+              <div class="qa-meta">control-android · <span class="num">~45s</span> · 4 次/周</div>
+            </div>
+          </button>
+          <button class="qa-card">
+            <span class="qa-glyph"><svg class="icon"><use href="#i-apple"/></svg></span>
+            <div class="qa-body">
+              <div class="qa-title">中控 iOS IPA</div>
+              <div class="qa-meta">control-ios · <span class="num">~1m 20s</span> · 2 次/周</div>
+            </div>
+          </button>
+          <button class="qa-card">
+            <span class="qa-glyph"><svg class="icon"><use href="#i-windows"/></svg></span>
+            <div class="qa-body">
+              <div class="qa-title">展厅 Windows × 50.155</div>
+              <div class="qa-meta">远程 SSH · <span class="num">~2m</span> · 6 次/周</div>
+            </div>
+          </button>
+          <button class="qa-card">
+            <span class="qa-glyph"><svg class="icon"><use href="#i-linux"/></svg></span>
+            <div class="qa-body">
+              <div class="qa-title">展厅 Linux x64</div>
+              <div class="qa-meta">exhibit-linux-x64 · <span class="num">~22s</span> · 1 次/周</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TWO-COL: ACTIVITY + ARTIFACTS -->
+    <div class="split-3-2 mt-6">
+      <!-- ACTIVITY -->
       <div class="card">
-        <div class="card-title">
-          <span>📜 最近构建</span>
-          <a href="05-history.html" class="meta">查看全部 →</a>
+        <div class="card-header">
+          <svg class="icon" style="color:var(--app-text-2)"><use href="#i-clock"/></svg>
+          <div class="card-title-text">最近构建</div>
+          <a href="05-history.html" class="card-meta">查看全部 →</a>
         </div>
-        <table class="tbl">
-          <tbody>
-            <tr>
-              <td><span class="dot dot-success"></span></td>
-              <td><span class="mono">14:32</span></td>
-              <td>exhibit-osx-arm64</td>
-              <td class="mono text-3">v0.9.10</td>
-              <td class="mono text-3">12.1s</td>
-            </tr>
-            <tr>
-              <td><span class="dot dot-success"></span></td>
-              <td><span class="mono">14:25</span></td>
-              <td>control-macos</td>
-              <td class="mono text-3">v2.2.4+29</td>
-              <td class="mono text-3">8.3s</td>
-            </tr>
-            <tr>
-              <td><span class="dot dot-error"></span></td>
-              <td><span class="mono">11:08</span></td>
-              <td>control-android</td>
-              <td class="mono text-3">v2.2.4+29</td>
-              <td class="mono text-3">— MD5 不匹配</td>
-            </tr>
-            <tr>
-              <td><span class="dot dot-success"></span></td>
-              <td><span class="mono">10:42</span></td>
-              <td>exhibit-win-x64 + Inno</td>
-              <td class="mono text-3">v0.9.10</td>
-              <td class="mono text-3">2m 18s</td>
-            </tr>
-            <tr>
-              <td><span class="dot dot-success"></span></td>
-              <td><span class="mono">昨 18:55</span></td>
-              <td>exhibit-linux-x64</td>
-              <td class="mono text-3">v0.9.9</td>
-              <td class="mono text-3">22.4s</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="card-body flush">
+          <div class="activity-row">
+            <span class="dot dot-success"></span>
+            <span class="activity-time">14:32</span>
+            <div>
+              <div class="activity-name">exhibit-osx-arm64 <span class="tag tag-success">staple ok</span></div>
+              <div class="activity-meta">v0.9.10 · 310 MB · sha256 7f2e…c1</div>
+            </div>
+            <span class="activity-duration">12.1s</span>
+            <svg class="icon icon-sm" style="color:var(--app-text-4)"><use href="#i-arrow-right"/></svg>
+          </div>
+          <div class="activity-row">
+            <span class="dot dot-success"></span>
+            <span class="activity-time">14:25</span>
+            <div>
+              <div class="activity-name">control-macos <span class="tag tag-success">signed</span></div>
+              <div class="activity-meta">v2.2.4+29 · 87 MB</div>
+            </div>
+            <span class="activity-duration">8.3s</span>
+            <svg class="icon icon-sm" style="color:var(--app-text-4)"><use href="#i-arrow-right"/></svg>
+          </div>
+          <div class="activity-row" style="background: var(--app-ember-50)">
+            <span class="dot dot-error"></span>
+            <span class="activity-time">11:08</span>
+            <div>
+              <div class="activity-name" style="color:var(--app-ember-text)">control-android <span class="tag tag-error">MD5 不匹配</span></div>
+              <div class="activity-meta">v2.2.4+29 · keystore 校验失败</div>
+            </div>
+            <span class="activity-duration">—</span>
+            <button class="btn btn-sm">诊断</button>
+          </div>
+          <div class="activity-row">
+            <span class="dot dot-success"></span>
+            <span class="activity-time">10:42</span>
+            <div>
+              <div class="activity-name">exhibit-win-x64 <span class="tag">+ Inno</span></div>
+              <div class="activity-meta">v0.9.10 · 142 MB · 远程 50.155</div>
+            </div>
+            <span class="activity-duration">2m 18s</span>
+            <svg class="icon icon-sm" style="color:var(--app-text-4)"><use href="#i-arrow-right"/></svg>
+          </div>
+          <div class="activity-row">
+            <span class="dot dot-success"></span>
+            <span class="activity-time">昨 18:55</span>
+            <div>
+              <div class="activity-name">exhibit-linux-x64</div>
+              <div class="activity-meta">v0.9.9 · 144 MB · dir</div>
+            </div>
+            <span class="activity-duration">22.4s</span>
+            <svg class="icon icon-sm" style="color:var(--app-text-4)"><use href="#i-arrow-right"/></svg>
+          </div>
+        </div>
       </div>
 
-      <!-- 10-publish 当前产物 -->
-      <div class="card">
-        <div class="card-title">
-          <span>📦 当前产物 (10-publish/)</span>
-          <span class="meta">8 项 · 共 1.2 GB</span>
+      <!-- TREND -->
+      <div class="card spark-card">
+        <div class="card-header no-border" style="padding:0;margin-bottom:8px">
+          <div class="card-title-text">7 天构建</div>
+          <div class="card-meta">成功率</div>
         </div>
-        <table class="tbl">
-          <tbody>
-            <tr>
-              <td>🍎</td>
-              <td><span class="mono">02-macOS/ExCS-Control.app</span></td>
-              <td class="mono text-3 text-sm">87 MB</td>
-              <td><span class="tag tag-success">signed</span></td>
-            </tr>
-            <tr>
-              <td>🍎</td>
-              <td><span class="mono">02-macOS/ExCS-Control-arm64.dmg</span></td>
-              <td class="mono text-3 text-sm">42 MB</td>
-              <td><span class="tag tag-success">staple</span></td>
-            </tr>
-            <tr>
-              <td>🍎</td>
-              <td><span class="mono">02-macOS/ExCS-Exhibit.app</span></td>
-              <td class="mono text-3 text-sm">310 MB</td>
-              <td><span class="tag tag-success">signed</span></td>
-            </tr>
-            <tr>
-              <td>🤖</td>
-              <td><span class="mono">05-Android/ExCS-Control.apk</span></td>
-              <td class="mono text-3 text-sm">68 MB</td>
-              <td><span class="tag tag-warning">MD5 异常</span></td>
-            </tr>
-            <tr>
-              <td>🪟</td>
-              <td><span class="mono">03-Windows/ExCS-Exhibit-Setup-x64.exe</span></td>
-              <td class="mono text-3 text-sm">142 MB</td>
-              <td><span class="tag">unsigned</span></td>
-            </tr>
-            <tr>
-              <td>🐧</td>
-              <td><span class="mono">04-Linux/ExCS-Exhibit/</span></td>
-              <td class="mono text-3 text-sm">144 MB</td>
-              <td><span class="tag">dir</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="spark-row">
+          <span class="num">91.7</span>
+          <span class="text-3" style="font-size:13px">%</span>
+          <span class="delta stat-trend up" style="margin-left:auto">↑ 8.4%</span>
+        </div>
+        <svg class="spark-svg" viewBox="0 0 240 36" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="sparkFill" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stop-color="#4F4FE5" stop-opacity="0.24"/>
+              <stop offset="100%" stop-color="#4F4FE5" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M0,28 L34,22 L68,18 L102,28 L136,12 L170,16 L204,8 L240,4 L240,36 L0,36 Z" fill="url(#sparkFill)"/>
+          <path d="M0,28 L34,22 L68,18 L102,28 L136,12 L170,16 L204,8 L240,4" fill="none" stroke="#4F4FE5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="240" cy="4" r="3" fill="#4F4FE5"/>
+        </svg>
+        <div class="spark-axis"><span>5/2</span><span>5/4</span><span>5/6</span><span>今天</span></div>
+
+        <div class="divider"></div>
+
+        <div style="display:flex; flex-direction:column; gap:10px">
+          <div class="row-between">
+            <div>
+              <div class="t-caption">平均构建耗时</div>
+              <div class="num" style="font-size:16px;font-weight:600;letter-spacing:-0.01em">18.2s</div>
+            </div>
+            <span class="stat-trend down num">↓ 1.4s</span>
+          </div>
+          <div class="row-between">
+            <div>
+              <div class="t-caption">失败原因 Top 1</div>
+              <div style="font-size:13px;font-weight:500">keystore MD5 不匹配</div>
+            </div>
+            <span class="tag tag-error num">1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARTIFACTS -->
+    <div class="card mt-6">
+      <div class="card-header">
+        <svg class="icon" style="color:var(--app-text-2)"><use href="#i-package"/></svg>
+        <div class="card-title-text">当前产物</div>
+        <span class="mono-chip">10-publish/</span>
+        <div class="card-meta num">8 项 · 1.2 GB</div>
+      </div>
+      <div class="card-body flush">
+        <div class="artifact-row">
+          <span class="artifact-glyph"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div>
+            <div class="artifact-path">02-macOS/ExCS-Control.app</div>
+            <div class="artifact-meta">sha256 a8f2…c47b · staple ok · 1 小时前</div>
+          </div>
+          <span class="artifact-size">87 MB</span>
+          <span class="tag tag-success">signed</span>
+        </div>
+        <div class="artifact-row">
+          <span class="artifact-glyph"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div>
+            <div class="artifact-path">02-macOS/ExCS-Control-arm64.dmg</div>
+            <div class="artifact-meta">sha256 b9e1…20a3 · 1 小时前</div>
+          </div>
+          <span class="artifact-size">42 MB</span>
+          <span class="tag tag-success">staple</span>
+        </div>
+        <div class="artifact-row">
+          <span class="artifact-glyph"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div>
+            <div class="artifact-path">02-macOS/ExCS-Exhibit.app</div>
+            <div class="artifact-meta">sha256 7f2e…c1d4 · staple ok · 12 分钟前</div>
+          </div>
+          <span class="artifact-size">310 MB</span>
+          <span class="tag tag-success">signed</span>
+        </div>
+        <div class="artifact-row">
+          <span class="artifact-glyph"><svg class="icon"><use href="#i-android"/></svg></span>
+          <div>
+            <div class="artifact-path">05-Android/ExCS-Control.apk</div>
+            <div class="artifact-meta">MD5 不匹配 备案登记值 734b…20a13 · 11:08</div>
+          </div>
+          <span class="artifact-size">68 MB</span>
+          <span class="tag tag-warning">MD5 异常</span>
+        </div>
+        <div class="artifact-row">
+          <span class="artifact-glyph"><svg class="icon"><use href="#i-windows"/></svg></span>
+          <div>
+            <div class="artifact-path">03-Windows/ExCS-Exhibit-Setup-x64.exe</div>
+            <div class="artifact-meta">Inno 6.2 · 远程 50.155 · 10:42</div>
+          </div>
+          <span class="artifact-size">142 MB</span>
+          <span class="tag">unsigned</span>
+        </div>
+        <div class="artifact-row">
+          <span class="artifact-glyph"><svg class="icon"><use href="#i-linux"/></svg></span>
+          <div>
+            <div class="artifact-path">04-Linux/ExCS-Exhibit/</div>
+            <div class="artifact-meta">directory · 昨 18:55</div>
+          </div>
+          <span class="artifact-size">144 MB</span>
+          <span class="tag">dir</span>
+        </div>
       </div>
     </div>
 

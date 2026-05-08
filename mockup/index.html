@@ -1,130 +1,245 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="UTF-8">
-<title>ExCS Build Console — Mockup 索引</title>
-<link rel="stylesheet" href="_shared.css">
+<meta charset="UTF-8" />
+<title>Quench · Design Preview — ExCS Build Console</title>
+<link rel="stylesheet" href="_quench.css" />
 <style>
-  body { background: var(--c-bg-layout); padding: var(--s-2xl); }
-  .wrap { max-width: 960px; margin: 0 auto; }
-  .hero {
-    background: var(--c-bg);
-    border-radius: var(--r-lg);
-    padding: var(--s-xl);
-    margin-bottom: var(--s-xl);
-    border: 1px solid var(--c-border-light);
-  }
-  .hero h1 { font-size: 24px; margin-bottom: var(--s-sm); }
-  .hero .meta { color: var(--c-text-3); font-size: 13px; }
-  .hero .tags { margin-top: var(--s-md); display: flex; gap: var(--s-sm); flex-wrap: wrap; }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: var(--s-lg);
-  }
+  body { background: var(--app-bg-layout); }
+  .preview-shell { max-width: 1080px; margin: 0 auto; padding: 56px 32px 96px; }
+  .preview-header { margin-bottom: 40px; }
+  .preview-eyebrow { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--app-quench-600); margin-bottom: 8px; }
+  .preview-title { font-size: 32px; line-height: 1.15; letter-spacing: -0.028em; font-weight: 600; color: var(--app-text); margin-bottom: 12px; }
+  .preview-sub { font-size: 14px; line-height: 22px; color: var(--app-text-2); max-width: 60ch; }
+  .preview-meta { display: flex; gap: 14px; margin-top: 18px; align-items: center; flex-wrap: wrap; }
+
+  .swatch-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 28px 0 32px; }
+  .sw { padding: 12px 12px 14px; border-radius: var(--r-md); border: 1px solid var(--app-border-faint); display: flex; flex-direction: column; gap: 6px; height: 88px; justify-content: flex-end; position: relative; overflow: hidden; }
+  .sw::before { content:""; position: absolute; top: 0; left: 0; right: 0; height: 50px; }
+  .sw .name { font-size: 11px; font-weight: 600; color: var(--app-text); letter-spacing: -0.005em; position: relative; }
+  .sw .hex { font-family: var(--f-mono); font-size: 10.5px; color: var(--app-text-3); font-variant-numeric: tabular-nums; position: relative; }
+  .sw-quench::before { background: #5A5AEC; }
+  .sw-graphite::before { background: linear-gradient(180deg, #FFFFFF 0%, #FAFAFB 35%, #E5E5E9 70%, #2F2F38 100%); }
+  .sw-birch::before { background: #2F9461; }
+  .sw-amber::before { background: #C28A3D; }
+  .sw-ember::before { background: #D24D5C; }
+  .sw-argon::before { background: #3CA9C2; }
+
+  .pages { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
   .page-card {
-    background: var(--c-bg);
-    border: 1px solid var(--c-border-light);
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
     border-radius: var(--r-lg);
-    padding: var(--s-lg);
+    padding: 18px 20px;
+    transition: all var(--t-base) var(--ease-out);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     text-decoration: none;
-    color: var(--c-text);
-    display: block;
-    transition: all 0.15s;
+    color: inherit;
+    position: relative;
+    overflow: hidden;
   }
   .page-card:hover {
-    border-color: var(--c-primary);
-    box-shadow: var(--sh-md);
-    text-decoration: none;
+    border-color: var(--app-quench-200);
     transform: translateY(-2px);
+    box-shadow: var(--app-shadow-floating);
   }
-  .page-card .num {
-    font-family: var(--f-mono);
-    font-size: 11px;
-    color: var(--c-primary);
-    background: var(--c-primary-bg);
-    padding: 2px 8px;
-    border-radius: var(--r-sm);
-    display: inline-block;
-    margin-bottom: var(--s-sm);
-  }
-  .page-card h3 { font-size: 16px; margin-bottom: var(--s-sm); }
-  .page-card p { font-size: 13px; color: var(--c-text-2); line-height: 1.6; }
-  .page-card .focus { margin-top: var(--s-md); font-size: 11px; color: var(--c-text-3); border-top: 1px solid var(--c-border-light); padding-top: var(--s-sm); }
-  .legend { background: var(--c-bg); border: 1px solid var(--c-border-light); border-radius: var(--r-lg); padding: var(--s-lg); margin-top: var(--s-xl); }
-  .legend h2 { font-size: 14px; margin-bottom: var(--s-md); }
-  .legend ul { list-style: none; padding-left: 0; font-size: 13px; color: var(--c-text-2); }
-  .legend li { padding: 4px 0; }
+  .page-card.ready { background: linear-gradient(135deg, var(--app-bg-container) 0%, var(--app-quench-50) 200%); }
+  .page-card.draft { opacity: 0.78; }
+  .pc-num { font-family: var(--f-mono); font-size: 11px; color: var(--app-text-3); font-variant-numeric: tabular-nums; }
+  .pc-title { font-size: 17px; font-weight: 600; letter-spacing: -0.018em; color: var(--app-text); }
+  .pc-desc { font-size: 12.5px; color: var(--app-text-2); line-height: 18px; }
+  .pc-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--app-border-faint); }
+
+  .deliv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .deliv-card { padding: 14px 16px; background: var(--app-bg-container); border: 1px solid var(--app-border); border-radius: var(--r-md); }
+  .deliv-card .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--app-text-3); font-weight: 600; }
+  .deliv-card .path { font-family: var(--f-mono); font-size: 12px; color: var(--app-text); margin-top: 4px; }
+  .deliv-card .desc { font-size: 12px; color: var(--app-text-2); margin-top: 6px; line-height: 18px; }
+
+  h2.section { font-size: 18px; font-weight: 600; letter-spacing: -0.018em; color: var(--app-text); margin: 36px 0 12px; }
+  h2.section .num { font-family: var(--f-mono); color: var(--app-text-4); font-size: 12px; font-weight: 500; margin-right: 10px; vertical-align: 1px; }
+  p.section-sub { font-size: 13px; color: var(--app-text-2); line-height: 20px; margin: 0 0 16px; max-width: 60ch; }
+
+  .type-row { padding: 10px 0; border-bottom: 1px dashed var(--app-border-faint); display: grid; grid-template-columns: 100px 1fr 200px; gap: 16px; align-items: baseline; }
+  .type-row:last-child { border-bottom: 0; }
+  .type-name { font-family: var(--f-mono); font-size: 11px; color: var(--app-text-3); font-variant-numeric: tabular-nums; }
+  .type-meta { font-family: var(--f-mono); font-size: 10.5px; color: var(--app-text-3); font-variant-numeric: tabular-nums; text-align: right; }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <div class="hero">
-    <h1>ExCS Build Console — UI Mockup v0.1</h1>
-    <div class="meta">资深 PM/UX 视角 · antd 5.x token · macOS 工具感紧凑布局 · 2026-05-05 草稿</div>
-    <div class="tags">
-      <span class="tag tag-primary">PRD v0.2</span>
-      <span class="tag">Tier 1.5 工作流 · Step 1.5</span>
-      <span class="tag tag-warning">待评审</span>
+<div class="preview-shell">
+
+  <div style="position: fixed; top: 16px; right: 24px; z-index: 100;">
+    <span class="theme-toggle" style="background: var(--app-bg-container); padding: 3px;">
+      <button class="active" onclick="document.documentElement.setAttribute('data-theme','light'); this.classList.add('active'); this.nextElementSibling.classList.remove('active');" title="Light">☀</button>
+      <button onclick="document.documentElement.setAttribute('data-theme','dark'); this.classList.add('active'); this.previousElementSibling.classList.remove('active');" title="Dark">☾</button>
+    </span>
+  </div>
+
+  <header class="preview-header">
+    <div class="preview-eyebrow">Quench v0.1 · 设计方向草案</div>
+    <h1 class="preview-title">从「裸 antd」到桌面工具语言。</h1>
+    <p class="preview-sub">
+      为 ExCS Build Console 设计的视觉系统：冷靛蓝 + 微暖中性灰 + 4 套低饱和语义色 + 桌面密度的 7 阶字号 + 4 级软阴影。
+      antd 5 没换，组件 / 路由 / store 全保留。本次提交先交付方向稿，请审过 Dashboard 与凭证管理两页后再推全部。
+    </p>
+    <div class="preview-meta">
+      <span class="tag tag-success">light + dark 双主题</span>
+      <span class="tag">不引 webfont · 不换 antd</span>
+      <span class="tag">8 / 12 双轨圆角</span>
+      <span class="tag">所有数字 tabular-nums</span>
+    </div>
+  </header>
+
+  <h2 class="section"><span class="num">01</span>色系</h2>
+  <p class="section-sub">六个有代号的色族。Quench 是品牌主色，Graphite 是中性骨架，Birch / Amber / Ember / Argon 各管一个语义。</p>
+  <div class="swatch-row">
+    <div class="sw sw-quench"><span class="name">Quench Indigo</span><span class="hex">#5A5AEC · 主色</span></div>
+    <div class="sw sw-graphite"><span class="name">Graphite</span><span class="hex">12 阶中性</span></div>
+    <div class="sw sw-birch"><span class="name">Birch</span><span class="hex">#2F9461 · success</span></div>
+    <div class="sw sw-amber"><span class="name">Amber</span><span class="hex">#C28A3D · warning</span></div>
+    <div class="sw sw-ember"><span class="name">Ember</span><span class="hex">#D24D5C · error</span></div>
+    <div class="sw sw-argon"><span class="name">Argon</span><span class="hex">#3CA9C2 · info</span></div>
+  </div>
+
+  <h2 class="section"><span class="num">02</span>字体节奏</h2>
+  <p class="section-sub">7 阶字号，桌面密度（body=13）。caption 到 title1 覆盖一切——多了浪费，少了层级会塌。</p>
+  <div class="card">
+    <div class="card-body">
+      <div class="type-row"><span class="type-name">title1</span><span style="font-size:26px;line-height:32px;letter-spacing:-0.024em;font-weight:600">凭证管理 · 第 4 域</span><span class="type-meta">26 / 32 / 600 / -0.024em</span></div>
+      <div class="type-row"><span class="type-name">title2</span><span style="font-size:22px;line-height:28px;letter-spacing:-0.020em;font-weight:600">最近构建 7 天概览</span><span class="type-meta">22 / 28 / 600 / -0.020em</span></div>
+      <div class="type-row"><span class="type-name">title3</span><span style="font-size:18px;line-height:24px;letter-spacing:-0.015em;font-weight:600">高频动作 · 9 个出口</span><span class="type-meta">18 / 24 / 600 / -0.015em</span></div>
+      <div class="type-row"><span class="type-name">headline</span><span style="font-size:15px;line-height:22px;letter-spacing:-0.010em;font-weight:600">exhibit-osx-arm64 构建成功</span><span class="type-meta">15 / 22 / 600 / -0.010em</span></div>
+      <div class="type-row"><span class="type-name">callout</span><span style="font-size:14px;line-height:20px;letter-spacing:-0.005em;font-weight:500">默认目标路径不能在仓库内</span><span class="type-meta">14 / 20 / 500 / -0.005em</span></div>
+      <div class="type-row"><span class="type-name">body</span><span style="font-size:13px;line-height:18px">这是基准正文，所有页面 antd fontSize=13。</span><span class="type-meta">13 / 18 / 400 / 0</span></div>
+      <div class="type-row"><span class="type-name">footnote</span><span style="font-size:12px;line-height:16px;color:var(--app-text-2)">v2.2.4+29 · 2 天前 bump</span><span class="type-meta">12 / 16 / 400 / +0.01em</span></div>
+      <div class="type-row"><span class="type-name">caption</span><span style="font-size:11px;line-height:14px;letter-spacing:0.04em;font-weight:500;text-transform:uppercase;color:var(--app-text-3)">JUST NOW</span><span class="type-meta">11 / 14 / 500 / +0.04em</span></div>
+      <div class="type-row" style="margin-top:8px;border-top:1px solid var(--app-border-faint);padding-top:14px"><span class="type-name">数字</span><span class="num" style="font-size:18px">12.1s · 310 MB · v2.2.4+29 · sha256 7f2e…c1d4</span><span class="type-meta">tabular-nums</span></div>
+      <div class="type-row"><span class="type-name">mono</span><span class="mono" style="font-size:12px;background:var(--app-bg-subtle);padding:4px 8px;border-radius:6px;border:1px solid var(--app-border-faint)">~/Documents/excs-creds-backup-20260412.age</span><span class="type-meta">JetBrains Mono</span></div>
     </div>
   </div>
 
-  <div class="grid">
-    <a href="01-dashboard.html" class="page-card">
-      <span class="num">01</span>
-      <h3>🏠 Dashboard</h3>
-      <p>30 秒看清两端版本、上次构建、当前可执行动作。三个 quick CTA 直达高频构建。</p>
-      <div class="focus">焦点：状态密度 + 一键最高频动作</div>
-    </a>
+  <h2 class="section"><span class="num">03</span>方向稿 · 5 页 mockup</h2>
+  <p class="section-sub">Dashboard 与 凭证管理 已完成，建议先打开这两页对比 <code class="mono-chip">_shared.css</code> 旧稿。其余 3 页保留旧稿做参考——审过方向后再推。</p>
 
-    <a href="02-build-local.html" class="page-card">
-      <span class="num">02</span>
-      <h3>🔨 本机构建</h3>
-      <p>左侧勾 target，右侧实时日志（stages + terminal 双栏）。底部 sticky 暂停 / 复制 / 存盘。</p>
-      <div class="focus">焦点：进度可视化 + 失败可复制</div>
+  <div class="pages">
+    <a href="01-dashboard.html" class="page-card ready">
+      <div class="pc-num">01 / 05 · ✦ NEW</div>
+      <div class="pc-title">Dashboard</div>
+      <div class="pc-desc">Hero 状态条 + 4 区 stat + 6 路高频动作 + 最近构建 + 7 天 sparkline + 当前产物清单。所有数字 tabular-nums，构建状态用 dot + 微动效。</div>
+      <div class="pc-foot">
+        <span class="tag tag-success">已重做</span>
+        <span class="t-footnote text-3" style="font-family: var(--f-mono)">→ 01-dashboard.html</span>
+      </div>
     </a>
-
-    <a href="03-build-remote-windows.html" class="page-card">
-      <span class="num">03</span>
-      <h3>🌐 远程 Windows</h3>
-      <p>Hosts 管理 + 健康检查 + 纯 SSH 触发流（rsync → SSH iscc → SCP back）可视化。</p>
-      <div class="focus">焦点：流程可见 + Host 切换流畅</div>
+    <a href="04-credentials.html" class="page-card ready">
+      <div class="pc-num">04 / 05 · ✦ NEW</div>
+      <div class="pc-title">凭证管理</div>
+      <div class="pc-desc">age 备份 hero + 7 项凭证矩阵（Android keystore / Apple cert / notary / ASC API / iOS profile / 2× SSH）+ 即将过期 meter + 危险操作分区 + 认领向导 4 步 modal。</div>
+      <div class="pc-foot">
+        <span class="tag tag-success">已重做</span>
+        <span class="t-footnote text-3" style="font-family: var(--f-mono)">→ 04-credentials.html</span>
+      </div>
     </a>
-
-    <a href="04-credentials.html" class="page-card">
-      <span class="num">04</span>
-      <h3>🔑 凭证管理</h3>
-      <p>痛点直击 keystore 丢失教训。Keychain 列表 + MD5 强校验 + age 加密备份 + 轮换提醒。</p>
-      <div class="focus">焦点：防丢失 + 红线视觉化</div>
+    <a href="02-build-local.html" class="page-card draft">
+      <div class="pc-num">02 / 05</div>
+      <div class="pc-title">本机构建 <span class="tag" style="font-size:10px;padding:1px 6px">旧稿</span></div>
+      <div class="pc-desc">target 选择 + 配置 + xterm 终端。审过方向后第二批重做：终端配色用 Quench dark + JetBrains Mono。</div>
+      <div class="pc-foot">
+        <span class="tag">待重做</span>
+        <span class="t-footnote text-3" style="font-family: var(--f-mono)">→ 02-build-local.html</span>
+      </div>
     </a>
-
-    <a href="05-history.html" class="page-card">
-      <span class="num">05</span>
-      <h3>📜 构建历史</h3>
-      <p>时间线 list + 过滤器 + 失败展开 + 一键重跑。</p>
-      <div class="focus">焦点：可追溯 + 失败诊断</div>
+    <a href="03-build-remote-windows.html" class="page-card draft">
+      <div class="pc-num">03 / 05</div>
+      <div class="pc-title">远程 Windows <span class="tag" style="font-size:10px;padding:1px 6px">旧稿</span></div>
+      <div class="pc-desc">SSH host 选择 + 远程构建 + 回传产物。第二批重做：host status 用 Argon。</div>
+      <div class="pc-foot">
+        <span class="tag">待重做</span>
+        <span class="t-footnote text-3" style="font-family: var(--f-mono)">→ 03-build-remote-windows.html</span>
+      </div>
     </a>
-
-    <a href="04-credentials.html#wizard" class="page-card">
-      <span class="num">04a</span>
-      <h3>🪄 凭证导入向导</h3>
-      <p>首次启动扫描 ~/.ssh / 09-deploy/secrets / Keychain，逐条认领 + 强制 MD5 校验。</p>
-      <div class="focus">焦点：onboarding 不教学，只认领</div>
+    <a href="05-history.html" class="page-card draft" style="grid-column: span 2">
+      <div class="pc-num">05 / 05</div>
+      <div class="pc-title">构建历史 <span class="tag" style="font-size:10px;padding:1px 6px">旧稿</span></div>
+      <div class="pc-desc">历史表格 + 详情侧拉。第二批重做：表格 row 用 8px elevation + Quench 选中态。</div>
+      <div class="pc-foot">
+        <span class="tag">待重做</span>
+        <span class="t-footnote text-3" style="font-family: var(--f-mono)">→ 05-history.html</span>
+      </div>
     </a>
   </div>
 
-  <div class="legend">
-    <h2>设计 token 速查</h2>
-    <ul>
-      <li><span class="dot dot-success"></span>成功 / 已签名 / 备案 OK</li>
-      <li><span class="dot dot-warning"></span>警告 / 待轮换 / 备份过期</li>
-      <li><span class="dot dot-error"></span>失败 / 未备份 / MD5 不匹配</li>
-      <li><span class="dot dot-pending"></span>进行中（呼吸动画）</li>
-      <li>等宽字体（SF Mono）：版本号 / MD5 / 路径 / 日志 — <code>v2.2.4+29</code> · <code>734b998fd0d4e94969c6a807e8a20a13</code></li>
-    </ul>
+  <h2 class="section"><span class="num">04</span>交付物</h2>
+  <p class="section-sub">本次提交的全部文件，按你的清单。</p>
+  <div class="deliv-grid">
+    <div class="deliv-card">
+      <div class="label">主题 token</div>
+      <div class="path">frontend/src/theme/index.ts</div>
+      <div class="desc">antd 5 ThemeConfig delta · light + dark · 完整 token 表 + 9 个组件级覆盖（Layout / Menu / Card / Table / Tag / Badge / Button / Input / Drawer）</div>
+    </div>
+    <div class="deliv-card">
+      <div class="label">全局样式</div>
+      <div class="path">frontend/src/style.css</div>
+      <div class="desc">CSS 变量 + .num tabular-nums 工具类 + 美化滚动条 + xterm 主题 + dark 模式切换</div>
+    </div>
+    <div class="deliv-card">
+      <div class="label">设计文档</div>
+      <div class="path">DESIGN_SYSTEM.md</div>
+      <div class="desc">完整色彩系统命名 / 字体哲学 / elevation 规则 / 6 个关键设计决策的 why · 后续维护守则</div>
+    </div>
+    <div class="deliv-card">
+      <div class="label">mockup CSS 镜像</div>
+      <div class="path">mockup/_quench.css</div>
+      <div class="desc">和 theme/index.ts 同步的 CSS 变量版 · designer-only · 直接浏览器打开 .html 即可</div>
+    </div>
+    <div class="deliv-card" style="grid-column: span 2">
+      <div class="label">方向稿 mockup</div>
+      <div class="path">mockup/01-dashboard.html · mockup/04-credentials.html</div>
+      <div class="desc">两页完整重做 · 审过后第二批推 02 / 03 / 05 三页（含 xterm 终端整套配色 + 远程主机状态系统 + 历史表格）</div>
+    </div>
   </div>
+
+  <h2 class="section"><span class="num">05</span>方向问题</h2>
+  <p class="section-sub">如果以下任一点你觉得偏了，告诉我，全部回炉。改 token 比改 mockup 便宜得多。</p>
+  <div class="card">
+    <div class="card-body" style="display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; gap: 12px; align-items: flex-start;">
+        <span style="font-family: var(--f-mono); color: var(--app-quench-600); font-weight: 600; font-size: 12px;">Q1</span>
+        <div style="font-size: 13px; line-height: 19px;">
+          <strong>Quench Indigo (#5A5AEC) 这个色</strong>——比 Linear 紫再冷一点、比 Vercel 强对比再有色一点。如果你想要更暖（铜 / 琥珀方向）或更冷（深青绿方向），方向稿审完后我换给你看。
+        </div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start;">
+        <span style="font-family: var(--f-mono); color: var(--app-quench-600); font-weight: 600; font-size: 12px;">Q2</span>
+        <div style="font-size: 13px; line-height: 19px;">
+          <strong>body=13 桌面密度</strong>——比 antd 默认 14 紧 1px。如果你 16 寸 MBP 觉得吃力，可以拉到 14（其他字号按比例上调）。
+        </div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start;">
+        <span style="font-family: var(--f-mono); color: var(--app-quench-600); font-weight: 600; font-size: 12px;">Q3</span>
+        <div style="font-size: 13px; line-height: 19px;">
+          <strong>圆角 8 / 12 双轨</strong>——你之前是 6 单轨。8 已经是非常克制的"组件圆角"，12 是非常克制的"容器圆角"。如果你嫌大可以下 7 / 10，但再小就回到原来的工程师感了。
+        </div>
+      </div>
+      <div style="display: flex; gap: 12px; align-items: flex-start;">
+        <span style="font-family: var(--f-mono); color: var(--app-quench-600); font-weight: 600; font-size: 12px;">Q4</span>
+        <div style="font-size: 13px; line-height: 19px;">
+          <strong>dark 主题切换</strong>——右上角 ☀ / ☾ 实时切，每页 mockup 都能切。先看 dark 再决定要不要再调。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p style="margin-top: 48px; color: var(--app-text-3); font-size: 12px; text-align: center; font-family: var(--f-mono);">
+    Quench · 2026-05 · for ExCS Build Console
+  </p>
 
 </div>
+
 </body>
 </html>
