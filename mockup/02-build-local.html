@@ -1,227 +1,733 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<!--
+  02 · 本机构建 · Quench v0.1
+  ─────────────────────────────────────
+  核心交互：
+    · 顶部 summary 条 — 今日已构建 / 失败 / 总耗时（tabular-nums，呼应 01 stat-grid）
+    · 9 路 target 矩阵卡（3×3 grid）— 卡内含图标 / 名称 / 版本 / 上次构建 / 状态徽章 / 主次操作
+    · 下方 xterm 实时构建日志 — tab 切目标，悬浮窗 / 下载 log / 清屏 三个动作
+  Quench 元素：
+    · target-row 复用 04 凭证 .icon-circle.primary 配色，但加 elevation 层
+    · 状态徽章用 .dot-running 脉冲动画（_quench.css 已定义）
+    · 终端 chrome 套 .terminal class，dark bg 内嵌 light app — Quench 核心设定
+    · 数字一律 tabular-nums（构建耗时 / 版本 / 大小）
+  跟 01 / 04 的呼应：
+    · 同一套 brand-mark / topbar / sidebar
+    · 同一套 banner.warning（构建失败时）
+    · stat 卡跟 01 stat-grid 同节奏
+-->
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8" />
 <title>本机构建 — ExCS Build Console</title>
-<link rel="stylesheet" href="_shared.css">
+<link rel="stylesheet" href="_quench.css" />
 <style>
-  .target-group { margin-bottom: var(--s-md); }
-  .target-group-title { font-size: 12px; color: var(--c-text-3); margin-bottom: var(--s-sm); text-transform: uppercase; letter-spacing: 0.5px; }
-  .release-toggle {
-    display: flex;
-    align-items: center;
-    gap: var(--s-sm);
-    padding: var(--s-sm) var(--s-md);
-    background: var(--c-warning-bg);
-    border: 1px solid #ffe58f;
-    border-radius: var(--r-md);
-    margin-bottom: var(--s-md);
+  /* ===== page-specific layout ===== */
+  .build-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--app-border-faint);
+    border-radius: var(--r-lg);
+    border: 1px solid var(--app-border);
+    overflow: hidden;
+    margin-bottom: 18px;
+  }
+  .bsm {
+    background: var(--app-bg-container);
+    padding: 12px 16px 14px;
+    display: flex; flex-direction: column; gap: 2px;
+    position: relative;
+  }
+  .bsm-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--app-text-3); }
+  .bsm-value { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--app-text); font-variant-numeric: tabular-nums; line-height: 26px; }
+  .bsm-meta  { font-size: 11px; color: var(--app-text-3); font-variant-numeric: tabular-nums; }
+  .bsm.now .bsm-value { color: var(--app-quench-700); display: flex; align-items: center; gap: 8px; }
+
+  /* mini bar chart in summary */
+  .bsm-bars { display: flex; align-items: flex-end; gap: 2px; height: 18px; margin-top: 4px; }
+  .bsm-bars i { display: block; width: 6px; background: var(--app-quench-200); border-radius: 1px; }
+  .bsm-bars i.f { background: var(--app-ember-border); }
+  .bsm-bars i.now { background: var(--app-quench-500); }
+
+  /* ===== target matrix ===== */
+  .targets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .tcard {
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: var(--r-lg);
+    padding: 14px 16px 12px;
+    display: flex; flex-direction: column; gap: 10px;
+    box-shadow: var(--app-shadow-raised);
+    transition: all var(--t-fast) var(--ease-out);
+    position: relative;
+    overflow: hidden;
+  }
+  .tcard:hover {
+    border-color: var(--app-border-strong);
+    transform: translateY(-1px);
+    box-shadow: var(--app-shadow-floating);
+  }
+  .tcard.running {
+    border-color: var(--app-quench-200);
+    background: linear-gradient(180deg, var(--app-quench-50) 0%, var(--app-bg-container) 60%);
+  }
+  .tcard.failed { border-color: var(--app-ember-border); }
+  .tcard.failed::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+    background: var(--app-ember-500);
+  }
+  .tcard.running::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+    background: var(--app-quench-500);
+  }
+
+  .tcard-head { display: flex; align-items: flex-start; gap: 10px; }
+  .tcard-glyph {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    background: var(--app-bg-subtle);
+    border: 1px solid var(--app-border-faint);
+    color: var(--app-text-2);
+    flex-shrink: 0;
+  }
+  .tcard-glyph.macos  { background: var(--app-bg-subtle); color: var(--app-text); }
+  .tcard-glyph.android{ background: var(--app-birch-50); color: var(--app-birch-text); border-color: var(--app-birch-border); }
+  .tcard-glyph.ios    { background: var(--app-quench-50); color: var(--app-quench-700); border-color: var(--app-quench-200); }
+  .tcard-glyph.win    { background: rgba(60,169,194,0.10); color: var(--app-argon-500); border-color: rgba(60,169,194,0.20); }
+  .tcard-glyph.linux  { background: var(--app-amber-50); color: var(--app-amber-text); border-color: var(--app-amber-border); }
+  .tcard-glyph.server { background: var(--app-bg-subtle); color: var(--app-quench-600); border-color: var(--app-quench-200); }
+  .tcard-glyph.self   { background: linear-gradient(135deg, var(--app-quench-100) 0%, var(--app-quench-50) 100%); color: var(--app-quench-600); border-color: var(--app-quench-200); }
+
+  .tcard-title { font-size: 13.5px; font-weight: 600; color: var(--app-text); letter-spacing: -0.005em; }
+  .tcard-id { font-family: var(--f-mono); font-size: 10.5px; color: var(--app-text-3); margin-top: 1px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+
+  .tcard-status { margin-left: auto; flex-shrink: 0; }
+
+  .tcard-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    padding: 6px 8px;
+    background: var(--app-bg-subtle);
+    border-radius: var(--r-sm);
+    border: 1px solid var(--app-border-faint);
+  }
+  .tcard-stats .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; color: var(--app-text-3); }
+  .tcard-stats .val { font-size: 12px; font-weight: 500; color: var(--app-text); font-variant-numeric: tabular-nums; line-height: 16px; margin-top: 1px; }
+  .tcard-stats .val.mono { font-family: var(--f-mono); font-size: 11.5px; }
+  .tcard-stats .val.ok { color: var(--app-birch-text); }
+  .tcard-stats .val.fail { color: var(--app-ember-text); }
+
+  .tcard-meta { font-size: 11px; color: var(--app-text-3); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tcard-meta .num { font-family: var(--f-mono); }
+
+  .tcard-actions { display: flex; align-items: center; gap: 6px; margin-top: auto; }
+  .tcard-actions .btn-primary { flex: 1; }
+  .icon-btn-mini {
+    width: 26px; height: 26px;
+    display: grid; place-items: center;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--app-border);
+    background: var(--app-bg-container);
+    color: var(--app-text-3);
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+  }
+  .icon-btn-mini:hover { background: var(--app-bg-subtle); color: var(--app-text); border-color: var(--app-border-strong); }
+
+  /* live build progress bar (running card) */
+  .tcard-progress {
+    height: 3px;
+    background: var(--app-quench-100);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+  }
+  .tcard-progress::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--app-quench-500) 50%, transparent 100%);
+    width: 40%;
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+  @keyframes shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+
+  /* ===== terminal panel ===== */
+  .term-panel {
+    background: var(--term-bg);
+    border-radius: var(--r-lg);
+    border: 1px solid rgba(255,255,255,0.06);
+    box-shadow: var(--app-shadow-floating);
+    margin-top: 18px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .term-tabs {
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    display: flex; align-items: center; gap: 0;
+    padding: 0 8px;
+    height: 38px;
+  }
+  .term-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 0 14px;
+    height: 38px;
+    color: rgba(229,229,234,0.55);
+    font-family: var(--f-mono);
+    font-size: 11.5px;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    border-right: 1px solid rgba(255,255,255,0.05);
+  }
+  .term-tab:hover { color: rgba(229,229,234,0.85); }
+  .term-tab.active {
+    color: #FFFFFF;
+    border-bottom-color: var(--term-quench);
+    background: rgba(124,124,255,0.08);
+  }
+  .term-tab .tag-mono { font-size: 9.5px; padding: 1px 5px; height: 16px; line-height: 14px; background: rgba(124,124,255,0.18); color: var(--term-quench); border: none; border-radius: 3px; }
+  .term-tab .tag-ok { background: rgba(91,200,147,0.18); color: var(--term-birch); }
+  .term-tab .tag-fail { background: rgba(240,115,131,0.18); color: var(--term-ember); }
+  .term-tab .dot { box-shadow: none; width: 6px; height: 6px; }
+  .term-tab .dot-running {
+    background: var(--term-quench);
+    animation: pulse-term 1.4s ease-in-out infinite;
+  }
+  @keyframes pulse-term { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .term-tab-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; padding-right: 4px; }
+  .term-action-btn {
+    width: 26px; height: 26px;
+    display: grid; place-items: center;
+    border-radius: 5px;
+    color: rgba(229,229,234,0.55);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+  }
+  .term-action-btn:hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }
+
+  .term-body {
+    padding: 14px 18px 16px;
+    font-family: var(--f-mono);
     font-size: 12px;
+    line-height: 1.6;
+    color: var(--term-fg);
+    overflow-y: auto;
+    height: 320px;
+    font-feature-settings: "tnum" 1, "calt" 1;
   }
-  .sticky-controls {
-    position: sticky;
-    bottom: 0;
-    background: var(--c-bg);
-    border-top: 1px solid var(--c-border-light);
-    padding: var(--s-md) var(--s-lg);
-    margin: var(--s-lg) calc(-1 * var(--s-lg)) calc(-1 * var(--s-lg));
-    display: flex;
-    align-items: center;
-    gap: var(--s-sm);
-    border-bottom-left-radius: var(--r-lg);
-    border-bottom-right-radius: var(--r-lg);
+  .term-body .ts { color: var(--term-dim); margin-right: 10px; font-variant-numeric: tabular-nums; }
+  .term-body .ok    { color: var(--term-birch); }
+  .term-body .warn  { color: var(--term-amber); }
+  .term-body .err   { color: var(--term-ember); font-weight: 600; }
+  .term-body .info  { color: var(--term-quench); }
+  .term-body .accent{ color: var(--term-argon); }
+  .term-body .muted { color: var(--term-dim); }
+  .term-body .prompt { color: var(--term-quench); }
+  .term-body .cursor {
+    display: inline-block; width: 7px; height: 14px;
+    background: var(--term-quench); margin-left: 2px;
+    vertical-align: -2px;
+    animation: blink 1.1s steps(1) infinite;
   }
+  @keyframes blink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+
+  .term-footer {
+    display: flex; align-items: center; gap: 16px;
+    padding: 6px 14px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    background: rgba(255,255,255,0.02);
+    color: rgba(229,229,234,0.55);
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    height: 28px;
+    letter-spacing: -0.005em;
+    font-variant-numeric: tabular-nums;
+  }
+  .term-footer .seg { display: inline-flex; align-items: center; gap: 6px; }
+  .term-footer .seg .dot { width: 6px; height: 6px; box-shadow: none; }
+
+  /* ===== environment strip ===== */
+  .env-strip {
+    display: flex; align-items: center; gap: 14px;
+    padding: 8px 14px;
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: var(--r-md);
+    margin-bottom: 16px;
+    font-size: 11.5px;
+    color: var(--app-text-3);
+  }
+  .env-strip .seg { display: inline-flex; align-items: center; gap: 6px; }
+  .env-strip .seg-divider { width: 1px; height: 14px; background: var(--app-border-faint); }
+  .env-strip .val { color: var(--app-text-2); font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+  .env-strip .val.ok { color: var(--app-birch-text); }
 </style>
 </head>
 <body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="m13 4 7 7-3 3-7-7zM10 11 4 17a2 2 0 1 0 3 3l6-6"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 17a5 5 0 1 1 1.2-9.85A6 6 0 0 1 19 11a4 4 0 0 1 0 8H7"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 8.5a4.5 4.5 0 1 1-3.74 7.02L7 20H4v-3l4.48-4.48A4.5 4.5 0 0 1 14.5 8.5Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6"/></symbol>
+    <symbol id="i-cog" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15h.6L21 17l-1 2-2.4-.6-1.4.8L15.6 21H8.4l-.6-1.8-1.4-.8L4 19l-1-2 1-2h.6l.4-1.6L3.6 12 5 10.4 4.6 9H4L3 7l1-2 2.4.6 1.4-.8L8.4 3h7.2l.6 1.8 1.4.8L20 5l1 2-1 2h-.6l-.4 1.6L20.4 12 19 13.6z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5v14l12-7z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5M21 8l-9 5M12 13v8"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.7c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.4 1-4.3 2.6-1.8 3.2-.5 7.9 1.3 10.5.9 1.3 1.9 2.7 3.3 2.6 1.3 0 1.9-.8 3.5-.8 1.6 0 2.1.8 3.5.8 1.5 0 2.4-1.3 3.3-2.6 1-1.5 1.5-3 1.5-3.1-.1 0-2.8-1.1-2.8-4.1zM13.6 4.5c.7-.9 1.2-2.1 1.1-3.3-1.1.1-2.4.7-3.1 1.6-.7.8-1.3 2.1-1.1 3.3 1.2.1 2.4-.6 3.1-1.6z"/></symbol>
+    <symbol id="i-android" viewBox="0 0 24 24"><path fill="currentColor" d="M6 10v7h12v-7zM5 9h14a3 3 0 0 0-2-2.8L18.5 4l-.9-.5L16 6.2A6.4 6.4 0 0 0 12 5a6.4 6.4 0 0 0-4 1.2L6.4 3.5l-.9.5L7 6.2A3 3 0 0 0 5 9zM4 11v5a1 1 0 0 0 2 0v-5zm14 0v5a1 1 0 0 0 2 0v-5zM8 17.5v2.5a1 1 0 0 0 2 0v-2.5zm6 0v2.5a1 1 0 0 0 2 0v-2.5z"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 11 4.4v7.1H3zM12 4.3 21 3v8.5h-9zM3 12.5h8v7.1L3 18.5zM12 12.5h9V21l-9-1.3z"/></symbol>
+    <symbol id="i-linux" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2c-2.5 0-4 1.7-4 5 0 1.5.5 2.7.5 4-1 1-2 2-2.5 3-1 1.5-2.5 4-2.5 5 0 1 1.5 2 2 2 .5 1 2 2 4.5 2h3c2.5 0 4-1 4.5-2 .5 0 2-1 2-2 0-1-1.5-3.5-2.5-5-.5-1-1.5-2-2.5-3 0-1.3.5-2.5.5-4 0-3.3-1.5-5-3.5-5z"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 5h18v6H3zM3 13h18v6H3zM7 8h.01M7 16h.01"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v12H9zM5 5h10v3M5 5v10h3"/></symbol>
+    <symbol id="i-fold-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7h11v11H10v-7H3zM3 10h7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-recurse" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3M20 17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-3M14 13l-3 3 3 3M7 8l3-3-3-3"/></symbol>
+  </defs>
+</svg>
+
 <div class="app-shell">
 
+  <!-- TOPBAR (same chrome as 01 / 04) -->
   <header class="topbar">
-    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span>ExCS Build Console</span>
+      <span class="brand-version num">0.1.9</span>
+    </div>
+    <span class="topbar-status"><span class="dot"></span><span>FRyan-MBP · Apple M2 Pro</span></span>
     <div class="right">
-      <span class="text-3 text-sm">本机：FRyan-MBP</span>
-      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+      <span class="t-footnote text-3"><span class="kbd">⌘</span> <span class="kbd">K</span> 命令面板</span>
+      <span class="theme-toggle">
+        <button class="active" title="Light">☀</button>
+        <button onclick="document.documentElement.setAttribute('data-theme','dark'); this.classList.add('active'); this.previousElementSibling.classList.remove('active');" title="Dark">☾</button>
+      </span>
+      <button class="topbar-icon-btn" title="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="topbar-icon-btn" title="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
     </div>
   </header>
 
+  <!-- SIDEBAR -->
   <nav class="sidebar">
-    <a href="01-dashboard.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🏠</span><span>Dashboard</span></a>
-    <div class="nav-item active"><span class="icon">🔨</span><span>本机构建</span></div>
-    <a href="03-build-remote-windows.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🌐</span><span>远程 Windows</span></a>
-    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
-    <a href="05-history.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">📜</span><span>构建历史</span></a>
+    <div class="nav-section">工作台</div>
+    <a href="01-dashboard.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-home"/></svg></span><span class="nav-label">Dashboard</span></a>
+    <a class="nav-item active"><span class="nav-icon"><svg class="icon"><use href="#i-hammer"/></svg></span><span class="nav-label">本机构建</span><span class="kbd">⌘1</span></a>
+    <a href="03-build-remote-windows.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-cloud"/></svg></span><span class="nav-label">远程 Windows</span><span class="kbd">⌘2</span></a>
+    <a href="04-credentials.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-key"/></svg></span><span class="nav-label">凭证管理</span><span class="nav-badge num">1</span></a>
+    <a href="05-history.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-history"/></svg></span><span class="nav-label">构建历史</span></a>
+
+    <div class="nav-section">环境</div>
+    <a class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-folder"/></svg></span><span class="nav-label">10-publish</span><span class="nav-meta">1.2G</span></a>
+    <a class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-doc"/></svg></span><span class="nav-label">构建日志</span></a>
+    <a class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-cog"/></svg></span><span class="nav-label">设置</span></a>
+
+    <div class="sidebar-footer">
+      <span class="host-dot"></span>
+      <div>
+        <div style="color: var(--app-text-2); font-weight: 500;">FRyan-MBP</div>
+        <div class="num">M2 Pro · 16 GB</div>
+      </div>
+    </div>
   </nav>
 
   <main class="main">
+
     <div class="page-header">
       <div>
+        <div class="page-eyebrow">第 1 域 · 本机</div>
         <div class="page-title">本机构建</div>
-        <div class="page-subtitle">Wraps <span class="mono text-sm">09-deploy/build-publish.sh</span> + <span class="mono text-sm">release-*-macos.sh</span> · 不替代脚本</div>
+        <div class="page-subtitle">9 路构建目标 · macOS / Android / iOS / Windows / Linux / Server / 自身递归 · 终端实时回显</div>
       </div>
-      <div class="row">
-        <button class="btn btn-sm">📂 打开 10-publish</button>
-        <button class="btn btn-sm">📝 打开脚本</button>
+      <div class="page-actions">
+        <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>打开 10-publish</button>
+        <button class="btn"><svg class="icon"><use href="#i-cog"/></svg>构建配置</button>
+        <button class="btn btn-primary"><svg class="icon"><use href="#i-bolt"/></svg>新建构建 <span class="kbd" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.24);color:rgba(255,255,255,0.85)">⌘N</span></button>
       </div>
     </div>
 
-    <div class="split-2">
+    <!-- ENV STRIP -->
+    <div class="env-strip">
+      <span class="seg"><svg class="icon icon-sm" style="color:var(--app-text-3)"><use href="#i-folder"/></svg>仓库 <span class="val">~/work/excs</span></span>
+      <span class="seg-divider"></span>
+      <span class="seg">分支 <span class="val">main</span></span>
+      <span class="seg-divider"></span>
+      <span class="seg">commit <span class="val">a8f2c47b</span></span>
+      <span class="seg-divider"></span>
+      <span class="seg">Xcode <span class="val">15.4</span></span>
+      <span class="seg"> · Flutter <span class="val">3.24.5</span></span>
+      <span class="seg"> · .NET <span class="val">9.0.1</span></span>
+      <span class="seg-divider"></span>
+      <span class="seg">Keychain <span class="val ok">✓ 已解锁</span></span>
+      <span style="margin-left:auto"><a href="#" style="font-size:11.5px">同步版本号 →</a></span>
+    </div>
 
-      <!-- 左：target 勾选 -->
-      <div class="card">
-        <div class="card-title">
-          <span>🎯 选择 target</span>
-          <span class="meta">已选 2</span>
+    <!-- BUILD SUMMARY -->
+    <div class="build-summary">
+      <div class="bsm">
+        <div class="bsm-label">今日已构建</div>
+        <div class="bsm-value">7 <span class="t-footnote text-3" style="font-weight:400">次</span></div>
+        <div class="bsm-bars">
+          <i style="height: 30%"></i>
+          <i style="height: 55%"></i>
+          <i style="height: 40%"></i>
+          <i class="f" style="height: 20%"></i>
+          <i style="height: 70%"></i>
+          <i style="height: 50%"></i>
+          <i class="now" style="height: 90%"></i>
         </div>
+      </div>
+      <div class="bsm">
+        <div class="bsm-label">失败</div>
+        <div class="bsm-value" style="color: var(--app-ember-text)">1</div>
+        <div class="bsm-meta">control-android · 11:08 · MD5 不匹配</div>
+      </div>
+      <div class="bsm">
+        <div class="bsm-label">总耗时</div>
+        <div class="bsm-value">14<span class="t-footnote text-3" style="font-weight:400">m</span> 28<span class="t-footnote text-3" style="font-weight:400">s</span></div>
+        <div class="bsm-meta">平均 <span class="num">2m 04s</span> · 最长 <span class="num">2m 18s</span></div>
+      </div>
+      <div class="bsm now">
+        <div class="bsm-label">正在构建</div>
+        <div class="bsm-value"><span class="dot dot-running"></span>exhibit-osx-arm64</div>
+        <div class="bsm-meta">已运行 <span class="num">00:08</span> · ETA <span class="num">~04s</span> · 步骤 <span class="num">3 / 5</span></div>
+      </div>
+    </div>
 
-        <!-- 中控组 -->
-        <div class="target-group">
-          <div class="target-group-title">🎮 中控 App (Flutter · v2.2.4+29)</div>
-          <label class="target-row checked">
-            <input type="checkbox" checked>
-            <span class="target-id">control-macos</span>
-            <span class="target-name">macOS Desktop (arm64)</span>
-          </label>
-          <label class="target-row">
-            <input type="checkbox">
-            <span class="target-id">control-android</span>
-            <span class="target-name">Android APK + AAB</span>
-            <span class="target-hint">校验 -3A MD5</span>
-          </label>
-          <label class="target-row">
-            <input type="checkbox">
-            <span class="target-id">control-ios</span>
-            <span class="target-name">iOS IPA (App Store)</span>
-          </label>
+    <!-- TARGET MATRIX -->
+    <div class="section-head" style="margin-top: 0">
+      <h3>构建目标</h3>
+      <span class="meta">9 路 · 按使用频次排序</span>
+      <span style="margin-left:auto" class="t-footnote text-3">点 <span class="kbd">⌘</span> + <span class="num">1-9</span> 直接触发</span>
+    </div>
+
+    <div class="targets">
+
+      <!-- 1. control macOS release -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph macos"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">中控 macOS 发布版</div>
+            <div class="tcard-id">control-macos-arm64 · signed + staple</div>
+          </div>
+          <div class="tcard-status"><span class="tag tag-success"><svg class="icon icon-sm"><use href="#i-bolt"/></svg>idle</span></div>
         </div>
-
-        <!-- 展厅组 -->
-        <div class="target-group">
-          <div class="target-group-title">🏛 展厅 App (.NET Avalonia · v0.9.10)</div>
-          <label class="target-row checked">
-            <input type="checkbox" checked>
-            <span class="target-id">exhibit-osx-arm64</span>
-            <span class="target-name">macOS arm64</span>
-          </label>
-          <label class="target-row">
-            <input type="checkbox">
-            <span class="target-id">exhibit-linux-x64</span>
-            <span class="target-name">Linux x64 (Ubuntu 24.04)</span>
-          </label>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v2.2.4+29</div></div>
+          <div><div class="label">耗时</div><div class="val ok">8.3s</div></div>
+          <div><div class="label">产物</div><div class="val mono">87 MB</div></div>
+          <div><div class="label">上次</div><div class="val">14:25</div></div>
         </div>
-
-        <!-- 后端组 -->
-        <div class="target-group">
-          <div class="target-group-title">🌐 后端 / 前端</div>
-          <label class="target-row">
-            <input type="checkbox">
-            <span class="target-id">server</span>
-            <span class="target-name">Go server (linux/amd64)</span>
-          </label>
-          <label class="target-row">
-            <input type="checkbox">
-            <span class="target-id">admin</span>
-            <span class="target-name">前端 admin dist</span>
-          </label>
-          <label class="target-row">
-            <input type="checkbox">
-            <span class="target-id">sidecar</span>
-            <span class="target-name">SmartHome sidecar</span>
-          </label>
+        <div class="tcard-meta">
+          <span class="mono-chip">02-macOS/ExCS-Control.app</span>
+          <span style="margin-left:auto" class="num">12 次/周</span>
         </div>
-
-        <!-- 发布版开关 -->
-        <div class="release-toggle">
-          <input type="checkbox" id="rel" checked>
-          <label for="rel" style="cursor:pointer;flex:1">
-            <strong>发布版</strong>（macOS target 自动签名 + 公证 + dmg · 2-3 分钟 / 个）
-          </label>
-        </div>
-
-        <div class="sticky-controls">
-          <button class="btn btn-primary btn-lg" style="flex:1">▶ 跑 2 个 target</button>
-          <button class="btn btn-sm" disabled>⏸ 暂停</button>
+        <div class="tcard-actions">
+          <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg>开始构建<span class="kbd" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.24);color:rgba(255,255,255,0.85);margin-left:auto">⌘1</span></button>
+          <button class="icon-btn-mini" title="打开产物目录"><svg class="icon icon-sm"><use href="#i-folder"/></svg></button>
+          <button class="icon-btn-mini" title="复制 sha256"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
         </div>
       </div>
 
-      <!-- 右：实时日志 -->
-      <div class="card">
-        <div class="card-title">
-          <span>📊 实时进度</span>
-          <span class="meta"><span class="dot dot-pending"></span>运行中 · 已 4.2s</span>
-        </div>
-
-        <!-- step 进度 -->
-        <ul class="steps mt-md">
-          <li class="done">
-            <div class="step-icon">✓</div>
-            <div class="step-body">
-              <div class="step-title">环境检查 — Flutter / dotnet / xcodebuild</div>
-              <div class="step-meta">0.3s · 全部命中</div>
-            </div>
-          </li>
-          <li class="done">
-            <div class="step-icon">✓</div>
-            <div class="step-body">
-              <div class="step-title">控制台版本号 vs pubspec.yaml — control v2.2.4+29</div>
-              <div class="step-meta">0.1s · 自动校验通过</div>
-            </div>
-          </li>
-          <li class="running">
-            <div class="step-icon">◐</div>
-            <div class="step-body">
-              <div class="step-title">flutter build macos --release</div>
-              <div class="step-meta">运行中 · 3.8s · 67 / ~120 模块编译</div>
-            </div>
-          </li>
-          <li>
-            <div class="step-icon">·</div>
-            <div class="step-body">
-              <div class="step-title text-3">codesign + notarytool submit</div>
-              <div class="step-meta">待执行 · 预估 90s</div>
-            </div>
-          </li>
-          <li>
-            <div class="step-icon">·</div>
-            <div class="step-body">
-              <div class="step-title text-3">staple + verify</div>
-              <div class="step-meta">待执行 · 预估 5s</div>
-            </div>
-          </li>
-          <li>
-            <div class="step-icon">·</div>
-            <div class="step-body">
-              <div class="step-title text-3">dmg 打包 + 写 build-console-log.md</div>
-              <div class="step-meta">待执行</div>
-            </div>
-          </li>
-        </ul>
-
-        <div class="divider"></div>
-
-        <!-- 终端流 -->
-        <div class="row-between" style="margin-bottom:var(--s-sm)">
-          <div class="text-sm text-3">📟 子进程输出 · <span class="mono">release-control-macos.sh</span></div>
-          <div class="row text-sm">
-            <button class="btn btn-sm">⏸ 暂停</button>
-            <button class="btn btn-sm">📋 复制</button>
-            <button class="btn btn-sm">💾 存盘</button>
+      <!-- 2. exhibit macOS — RUNNING -->
+      <div class="tcard running">
+        <div class="tcard-head">
+          <span class="tcard-glyph macos"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">展厅 macOS 发布版</div>
+            <div class="tcard-id">exhibit-osx-arm64 · ⚙ flutter build</div>
           </div>
+          <div class="tcard-status"><span class="tag tag-primary"><span class="dot dot-running" style="margin-right:2px"></span>building</span></div>
         </div>
-        <div class="terminal">
-<span class="ts">14:36:02</span> <span class="info">[build]</span> 构建中控 App macOS Desktop...
-<span class="ts">14:36:02</span> Resolving dependencies... <span class="ok">Got dependencies!</span>
-<span class="ts">14:36:03</span> Running pod install... done.
-<span class="ts">14:36:05</span> <span class="ok">✓</span> Compiling Dart sources...
-<span class="ts">14:36:08</span> Building bundle
-<span class="ts">14:36:10</span> Building macOS application... 67/120
-<span class="ts">14:36:11</span> [<span class="warn">warn</span>] symbol /Applications/VLC... not yet bundled (will pick up at notarize step)
-<span class="ts">14:36:11</span> ...running native compile<span style="animation:pulse 1s infinite">▊</span>
+        <div class="tcard-progress"></div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v0.9.10</div></div>
+          <div><div class="label">已用</div><div class="val" style="color:var(--app-quench-700)">00:08</div></div>
+          <div><div class="label">步骤</div><div class="val">3 / 5 · 编译</div></div>
+          <div><div class="label">ETA</div><div class="val">~04s</div></div>
         </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">06-exhibit-app/macos</span>
+          <span style="margin-left:auto" class="num">9 次/周</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-danger btn-sm" style="flex:1"><svg class="icon icon-sm"><use href="#i-stop"/></svg>停止构建</button>
+          <button class="icon-btn-mini" title="跳到终端"><svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></button>
+        </div>
+      </div>
 
+      <!-- 3. control Android — FAILED -->
+      <div class="tcard failed">
+        <div class="tcard-head">
+          <span class="tcard-glyph android"><svg class="icon"><use href="#i-android"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">中控 Android APK</div>
+            <div class="tcard-id">control-android · keystore -3A</div>
+          </div>
+          <div class="tcard-status"><span class="tag tag-error">failed</span></div>
+        </div>
+        <div class="tcard-stats" style="background: var(--app-ember-50); border-color: var(--app-ember-border)">
+          <div><div class="label">版本</div><div class="val mono">v2.2.4+29</div></div>
+          <div><div class="label">耗时</div><div class="val fail">— 失败</div></div>
+          <div style="grid-column: 1 / -1"><div class="label">原因</div><div class="val fail" style="font-family: var(--f-mono); font-size: 11px">MD5 mismatch · 备案值 734b…20a13 ≠ 实际 8a2c…c47b</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">05-Android/ExCS-Control.apk</span>
+          <span style="margin-left:auto; color: var(--app-ember-text)">11:08 失败</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-sm" style="flex:1"><svg class="icon icon-sm"><use href="#i-play"/></svg>重新构建</button>
+          <button class="btn btn-sm" style="color: var(--app-ember-text); border-color: var(--app-ember-border)">诊断</button>
+          <button class="icon-btn-mini" title="查看日志"><svg class="icon icon-sm"><use href="#i-doc"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 4. control iOS -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph ios"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">中控 iOS IPA</div>
+            <div class="tcard-id">control-ios · ASC API + profile</div>
+          </div>
+          <div class="tcard-status"><span class="tag">idle</span></div>
+        </div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v2.2.4+29</div></div>
+          <div><div class="label">耗时</div><div class="val ok">1m 24s</div></div>
+          <div><div class="label">产物</div><div class="val mono">52 MB</div></div>
+          <div><div class="label">上次</div><div class="val">昨 18:55</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">04-iOS/ExCS-Control.ipa</span>
+          <span style="margin-left:auto" class="num">2 次/周</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg>开始构建</button>
+          <button class="icon-btn-mini" title="打开 publish"><svg class="icon icon-sm"><use href="#i-folder"/></svg></button>
+          <button class="icon-btn-mini" title="复制 sha256"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 5. exhibit macOS dev -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph macos"><svg class="icon"><use href="#i-apple"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">中控 macOS dev</div>
+            <div class="tcard-id">control-macos-dev · unsigned</div>
+          </div>
+          <div class="tcard-status"><span class="tag">idle</span></div>
+        </div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v2.2.4-dev</div></div>
+          <div><div class="label">耗时</div><div class="val ok">5.1s</div></div>
+          <div><div class="label">产物</div><div class="val mono">82 MB</div></div>
+          <div><div class="label">上次</div><div class="val">12:14</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">02-macOS-dev/</span>
+          <span style="margin-left:auto" class="num">5 次/周</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg>开始构建</button>
+          <button class="icon-btn-mini" title="打开 publish"><svg class="icon icon-sm"><use href="#i-folder"/></svg></button>
+          <button class="icon-btn-mini" title="复制 sha256"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 6. exhibit Windows (remote) -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph win"><svg class="icon"><use href="#i-windows"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">展厅 Windows × 50.155</div>
+            <div class="tcard-id">exhibit-win-x64 · 远程 SSH</div>
+          </div>
+          <div class="tcard-status"><span class="tag" style="color: var(--app-argon-500); border-color: rgba(60,169,194,0.30); background: rgba(60,169,194,0.10)">远程 →</span></div>
+        </div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v0.9.10</div></div>
+          <div><div class="label">耗时</div><div class="val ok">2m 18s</div></div>
+          <div><div class="label">产物</div><div class="val mono">142 MB</div></div>
+          <div><div class="label">上次</div><div class="val">10:42</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">FRYAN-SEi14 · 192.168.50.155</span>
+          <span style="margin-left:auto" class="num">6 次/周</span>
+        </div>
+        <div class="tcard-actions">
+          <a href="03-build-remote-windows.html" class="btn btn-sm" style="flex:1; background: var(--app-quench-50); border-color: var(--app-quench-200); color: var(--app-quench-700)"><svg class="icon icon-sm"><use href="#i-cloud"/></svg>打开远程</a>
+          <button class="icon-btn-mini" title="打开 publish"><svg class="icon icon-sm"><use href="#i-folder"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 7. exhibit Linux -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph linux"><svg class="icon"><use href="#i-linux"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">展厅 Linux x64</div>
+            <div class="tcard-id">exhibit-linux-x64 · directory</div>
+          </div>
+          <div class="tcard-status"><span class="tag">idle</span></div>
+        </div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v0.9.9</div></div>
+          <div><div class="label">耗时</div><div class="val ok">22.4s</div></div>
+          <div><div class="label">产物</div><div class="val mono">144 MB</div></div>
+          <div><div class="label">上次</div><div class="val">昨 18:55</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">04-Linux/ExCS-Exhibit/</span>
+          <span style="margin-left:auto" class="num">1 次/周</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg>开始构建</button>
+          <button class="icon-btn-mini" title="打开 publish"><svg class="icon icon-sm"><use href="#i-folder"/></svg></button>
+          <button class="icon-btn-mini" title="复制 sha256"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 8. server -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph server"><svg class="icon"><use href="#i-server"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">excs-server</div>
+            <div class="tcard-id">server-linux-x64 · go release</div>
+          </div>
+          <div class="tcard-status"><span class="tag tag-success"><svg class="icon icon-sm" style="vertical-align:-2px"><use href="#i-bolt"/></svg>idle</span></div>
+        </div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v1.4.2</div></div>
+          <div><div class="label">耗时</div><div class="val ok">4.8s</div></div>
+          <div><div class="label">产物</div><div class="val mono">28 MB</div></div>
+          <div><div class="label">上次</div><div class="val">昨 22:11</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">07-server/</span>
+          <span style="margin-left:auto" class="num">3 次/周</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg>开始构建</button>
+          <button class="icon-btn-mini" title="部署"><svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></button>
+          <button class="icon-btn-mini" title="复制 sha256"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+        </div>
+      </div>
+
+      <!-- 9. self recursive -->
+      <div class="tcard">
+        <div class="tcard-head">
+          <span class="tcard-glyph self"><svg class="icon"><use href="#i-recurse"/></svg></span>
+          <div style="flex:1; min-width:0">
+            <div class="tcard-title">Build Console 自身 <span class="tag tag-mono" style="margin-left:4px">递归</span></div>
+            <div class="tcard-id">self-build · wails 公证</div>
+          </div>
+          <div class="tcard-status"><span class="tag">idle</span></div>
+        </div>
+        <div class="tcard-stats">
+          <div><div class="label">版本</div><div class="val mono">v0.1.9</div></div>
+          <div><div class="label">耗时</div><div class="val ok">1m 02s</div></div>
+          <div><div class="label">产物</div><div class="val mono">68 MB</div></div>
+          <div><div class="label">上次</div><div class="val">2 天前</div></div>
+        </div>
+        <div class="tcard-meta">
+          <span class="mono-chip">12-tools/build-console/</span>
+          <span style="margin-left:auto" class="num">每次发布</span>
+        </div>
+        <div class="tcard-actions">
+          <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-play"/></svg>开始构建</button>
+          <button class="icon-btn-mini" title="打开 publish"><svg class="icon icon-sm"><use href="#i-folder"/></svg></button>
+          <button class="icon-btn-mini" title="复制 sha256"><svg class="icon icon-sm"><use href="#i-copy"/></svg></button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TERMINAL -->
+    <div class="term-panel">
+      <div class="term-tabs">
+        <span class="term-tab active">
+          <span class="dot dot-running"></span>
+          <span>exhibit-osx-arm64</span>
+          <span class="tag-mono">building</span>
+        </span>
+        <span class="term-tab">
+          <svg class="icon icon-sm" style="color: var(--term-birch)"><use href="#i-bolt"/></svg>
+          <span>control-macos</span>
+          <span class="tag-mono tag-ok">8.3s ok</span>
+        </span>
+        <span class="term-tab">
+          <svg class="icon icon-sm" style="color: var(--term-ember)"><use href="#i-android"/></svg>
+          <span>control-android</span>
+          <span class="tag-mono tag-fail">failed</span>
+        </span>
+        <span class="term-tab">
+          <svg class="icon icon-sm"><use href="#i-recurse"/></svg>
+          <span>self-build</span>
+          <span class="tag-mono">2d ago</span>
+        </span>
+        <div class="term-tab-actions">
+          <button class="term-action-btn" title="搜索 (⌘F)"><svg class="icon icon-sm"><use href="#i-search"/></svg></button>
+          <button class="term-action-btn" title="最大化为悬浮窗"><svg class="icon icon-sm"><use href="#i-fold-up"/></svg></button>
+          <button class="term-action-btn" title="下载 log"><svg class="icon icon-sm"><use href="#i-download"/></svg></button>
+          <button class="term-action-btn" title="清屏 (⌘K)"><svg class="icon icon-sm"><use href="#i-trash"/></svg></button>
+        </div>
+      </div>
+      <div class="term-body">
+<span class="ts">14:32:05.118</span><span class="info">[exhibit-osx-arm64]</span> <span class="muted">›</span> <span>flutter build macos --release --no-tree-shake-icons</span>
+<span class="ts">14:32:05.412</span><span class="muted">  resolving dependencies… </span><span class="ok">done</span><span class="muted"> (294ms)</span>
+<span class="ts">14:32:05.530</span><span class="muted">  pubspec.lock</span> <span class="ok">unchanged</span>
+<span class="ts">14:32:06.001</span><span class="info">[step 1/5]</span> <span>flutter assemble release_macos_bundle_flutter_assets</span>
+<span class="ts">14:32:08.823</span><span class="ok">  ✓ asset bundle</span> <span class="muted">→ build/macos/Build/Products/Release/App.framework/Resources</span>
+<span class="ts">14:32:09.014</span><span class="info">[step 2/5]</span> <span>xcodebuild · scheme Runner · config Release</span>
+<span class="ts">14:32:09.215</span><span class="muted">  Building for macOS · arm64</span>
+<span class="ts">14:32:10.402</span><span class="ok">  ✓ Compile Swift</span> <span class="muted">(34 files)</span>
+<span class="ts">14:32:11.155</span><span class="ok">  ✓ Link Runner.app</span>
+<span class="ts">14:32:11.880</span><span class="warn">  ⚠ codesign-only</span> <span class="muted">framework App.framework — not embedded provisioning</span>
+<span class="ts">14:32:12.108</span><span class="info">[step 3/5]</span> <span>codesign &amp; notarytool</span>
+<span class="ts">14:32:12.301</span><span class="muted">  signing</span> <span class="accent">"Developer ID Application: CE QIN (93KNEH3H7B)"</span>
+<span class="ts">14:32:12.602</span><span class="ok">  ✓ codesign</span> <span class="muted">--deep --strict --options=runtime</span>
+<span class="ts">14:32:12.708</span><span class="info">  uploading to Apple notary service…</span> <span class="muted">id 7f2e1c4d…</span>
+<span class="ts">14:32:13.020</span><span class="muted">  awaiting notarization (avg ~04s)…</span>  <span class="prompt">█</span>
+      </div>
+      <div class="term-footer">
+        <span class="seg"><span class="dot dot-running" style="background: var(--term-quench)"></span>building · exhibit-osx-arm64</span>
+        <span>·</span>
+        <span class="seg">step <span style="color: var(--term-fg)">3 / 5</span> · uploading to notary</span>
+        <span>·</span>
+        <span class="seg">elapsed <span style="color: var(--term-fg)">00:08.2</span></span>
+        <span>·</span>
+        <span class="seg">log <span style="color: var(--term-fg)">142 lines</span></span>
+        <span style="margin-left:auto" class="seg">⌘K 清屏</span>
+        <span class="seg">⌘F 搜索</span>
+        <span class="seg">⌘⇧M 悬浮</span>
       </div>
     </div>
 
   </main>
 </div>
+
 </body>
 </html>

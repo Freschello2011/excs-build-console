@@ -1,209 +1,918 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<!--
+  03 · 远程 Windows 构建 · Quench v0.1
+  ─────────────────────────────────────
+  核心交互：
+    · 主机选择条 — 默认主机 + 添加新主机；每行健康状态 chip + last-checked + 测试连接
+    · 构建配置面板 — 目标 / 版本 / rollout 策略 / 上传 release / staple 签名
+    · xterm 终端 — 远程命令带 [host:192.168.50.155] 前缀
+    · 左侧"最近远程构建"时间线 — 3-5 条 mini 历史，链到 05-history
+  Quench 元素：
+    · host-row 复用 04 凭证 .icon-circle + status dot 模式
+    · banner.warning 用于网络抖动 / 长时间未响应提示
+    · 跟 02 同款 .term-panel + .term-tabs（远程 prompt 染 argon）
+    · Argon 青提示色作为"远程"语义（区别于本地 Quench Indigo）
+  跟 01 / 04 / 02 的呼应：
+    · 同一套 brand-mark / topbar / sidebar
+    · 主机健康状态点 = 04 凭证证书状态点 同一 .dot 词汇
+    · "最近构建"卡片节奏 = 01 Dashboard 时间线
+-->
+<html lang="zh-CN" data-theme="light">
 <head>
-<meta charset="UTF-8">
+<meta charset="UTF-8" />
 <title>远程 Windows — ExCS Build Console</title>
-<link rel="stylesheet" href="_shared.css">
+<link rel="stylesheet" href="_quench.css" />
 <style>
-  .host-card {
-    border: 2px solid var(--c-border-light);
-    border-radius: var(--r-md);
-    padding: var(--s-md);
-    cursor: pointer;
-    transition: all 0.15s;
-    background: var(--c-bg);
-  }
-  .host-card:hover { border-color: var(--c-primary-border); }
-  .host-card.selected { border-color: var(--c-primary); background: var(--c-primary-bg); }
-  .host-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--s-md); }
-  .host-checks { display: flex; gap: var(--s-md); margin-top: var(--s-sm); font-size: 11px; flex-wrap: wrap; }
-  .host-checks .chk { display: flex; align-items: center; gap: 4px; color: var(--c-text-3); }
-  .flow-diagram {
+  /* ===== layout — 2 col ===== */
+  .remote-layout {
     display: grid;
-    grid-template-columns: 1fr 32px 1fr 32px 1fr;
-    align-items: stretch;
-    gap: var(--s-sm);
-    margin: var(--s-md) 0;
+    grid-template-columns: 1fr 320px;
+    gap: 18px;
+    align-items: start;
   }
-  .flow-step {
-    background: var(--c-bg-elevated);
-    border: 1px solid var(--c-border-light);
+
+  /* ===== host picker ===== */
+  .host-strip {
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+    box-shadow: var(--app-shadow-raised);
+    margin-bottom: 16px;
+  }
+  .host-strip-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--app-border-faint);
+    background: var(--app-bg-subtle);
+  }
+  .host-strip-head h3 { font-size: 12.5px; font-weight: 600; letter-spacing: -0.005em; color: var(--app-text); margin: 0; }
+  .host-strip-head .meta { font-size: 11px; color: var(--app-text-3); }
+
+  .host-row {
+    display: grid;
+    grid-template-columns: 28px 1.4fr 1fr 1.2fr 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--app-border-faint);
+    transition: background var(--t-fast) var(--ease-out);
+    cursor: pointer;
+  }
+  .host-row:last-child { border-bottom: 0; }
+  .host-row:hover { background: var(--app-bg-subtle); }
+  .host-row.selected { background: var(--app-quench-50); }
+  .host-row.selected::before {
+    content: ""; display: block;
+    grid-column: 1 / -1; grid-row: 1 / -1;
+    height: 100%; pointer-events: none;
+    box-shadow: inset 2px 0 0 var(--app-quench-500);
+  }
+
+  .host-radio {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid var(--app-border-strong);
+    background: var(--app-bg-container);
+    position: relative;
+    flex-shrink: 0;
+  }
+  .host-row.selected .host-radio {
+    border-color: var(--app-quench-500);
+  }
+  .host-row.selected .host-radio::after {
+    content: ""; position: absolute; inset: 3px;
+    border-radius: 50%;
+    background: var(--app-quench-500);
+  }
+
+  .host-name { display: flex; align-items: center; gap: 8px; }
+  .host-name-text { font-size: 13px; font-weight: 500; color: var(--app-text); }
+  .host-name-meta { font-family: var(--f-mono); font-size: 10.5px; color: var(--app-text-3); margin-top: 1px; font-variant-numeric: tabular-nums; }
+
+  .host-ip { font-family: var(--f-mono); font-size: 12px; color: var(--app-text-2); font-variant-numeric: tabular-nums; }
+  .host-user { font-family: var(--f-mono); font-size: 11.5px; color: var(--app-text-3); }
+
+  .host-health { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--app-text-2); }
+  .host-health .num { color: var(--app-text-3); }
+
+  .host-actions { display: flex; align-items: center; gap: 6px; }
+
+  .host-add-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: var(--app-bg-subtle);
+    color: var(--app-text-3);
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+    border-top: 1px solid var(--app-border-faint);
+  }
+  .host-add-row:hover { background: var(--app-quench-50); color: var(--app-quench-700); }
+  .host-add-row .plus {
+    width: 22px; height: 22px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    border: 1px dashed var(--app-border-strong);
+    color: var(--app-text-3);
+  }
+  .host-add-row:hover .plus { border-color: var(--app-quench-500); color: var(--app-quench-700); }
+
+  /* ===== config panel ===== */
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 24px;
+    padding: 16px 18px;
+  }
+  .cfg-field { display: flex; flex-direction: column; gap: 6px; }
+  .cfg-label {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em;
+    font-weight: 600; color: var(--app-text-3);
+  }
+  .cfg-help { font-size: 10.5px; color: var(--app-text-3); margin-top: 1px; }
+
+  .seg-control {
+    display: inline-flex;
+    background: var(--app-bg-subtle);
+    border: 1px solid var(--app-border-faint);
     border-radius: var(--r-md);
-    padding: var(--s-md);
-    text-align: center;
-    font-size: 12px;
+    padding: 2px;
+    gap: 0;
   }
-  .flow-step.done { background: var(--c-success-bg); border-color: #b7eb8f; }
-  .flow-step.running { background: var(--c-primary-bg); border-color: var(--c-primary-border); animation: pulse 1.5s ease-in-out infinite; }
-  .flow-step .icon { font-size: 22px; margin-bottom: 4px; }
-  .flow-step .title { font-weight: 500; }
-  .flow-step .meta { color: var(--c-text-3); margin-top: 2px; font-family: var(--f-mono); font-size: 10px; }
-  .flow-arrow { display: flex; align-items: center; justify-content: center; color: var(--c-text-3); font-size: 18px; }
+  .seg-control button {
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 5px;
+    border: none;
+    background: transparent;
+    color: var(--app-text-3);
+    cursor: pointer;
+    font-family: var(--f-mono);
+    letter-spacing: -0.01em;
+    transition: all var(--t-fast) var(--ease-out);
+  }
+  .seg-control button.active {
+    background: var(--app-bg-container);
+    color: var(--app-text);
+    box-shadow: var(--app-shadow-raised);
+  }
+
+  .version-input {
+    display: flex; align-items: center;
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border);
+    border-radius: var(--r-md);
+    padding: 0 10px 0 0;
+    overflow: hidden;
+  }
+  .version-input input {
+    flex: 1;
+    padding: 7px 10px;
+    border: 0; outline: 0;
+    font-family: var(--f-mono);
+    font-size: 12.5px;
+    background: transparent;
+    color: var(--app-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .version-input .source {
+    font-size: 10.5px; color: var(--app-text-3);
+    border-left: 1px solid var(--app-border-faint);
+    padding: 0 8px;
+    height: 22px; line-height: 22px;
+    background: var(--app-bg-subtle);
+    border-radius: 4px;
+    font-family: var(--f-mono);
+  }
+
+  .rollout-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rollout-chip {
+    padding: 5px 10px 5px 8px;
+    background: var(--app-bg-subtle);
+    border: 1px solid var(--app-border-faint);
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-family: var(--f-mono);
+    color: var(--app-text-2);
+    cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: all var(--t-fast) var(--ease-out);
+    font-variant-numeric: tabular-nums;
+  }
+  .rollout-chip.active {
+    background: var(--app-quench-50);
+    color: var(--app-quench-700);
+    border-color: var(--app-quench-200);
+  }
+  .rollout-chip .x { color: var(--app-text-3); font-size: 13px; line-height: 1; }
+  .rollout-chip:hover { background: var(--app-bg-elevated); }
+  .rollout-add {
+    background: transparent;
+    border: 1px dashed var(--app-border-strong);
+    color: var(--app-text-3);
+  }
+
+  .check-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    background: var(--app-bg-subtle);
+    border: 1px solid var(--app-border-faint);
+    border-radius: var(--r-md);
+    cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+  }
+  .check-row:hover { background: var(--app-bg-elevated); }
+  .check-row.checked { background: var(--app-quench-50); border-color: var(--app-quench-200); }
+  .check-row .checkbox {
+    width: 16px; height: 16px;
+    border-radius: 4px;
+    border: 1.5px solid var(--app-border-strong);
+    background: var(--app-bg-container);
+    flex-shrink: 0;
+    position: relative;
+  }
+  .check-row.checked .checkbox {
+    background: var(--app-quench-500);
+    border-color: var(--app-quench-500);
+  }
+  .check-row.checked .checkbox::after {
+    content: ""; position: absolute; left: 4px; top: 1px;
+    width: 5px; height: 9px;
+    border: solid #fff;
+    border-width: 0 1.8px 1.8px 0;
+    transform: rotate(45deg);
+  }
+  .check-row .body { flex: 1; min-width: 0; }
+  .check-row .title { font-size: 12.5px; font-weight: 500; color: var(--app-text); }
+  .check-row .help { font-size: 11px; color: var(--app-text-3); margin-top: 1px; }
+  .check-row .pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: var(--app-bg-container);
+    border: 1px solid var(--app-border-faint);
+    color: var(--app-text-3);
+    font-family: var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ===== command preview ===== */
+  .cmd-preview {
+    margin: 0 18px 16px;
+    background: var(--term-bg);
+    border-radius: var(--r-md);
+    padding: 10px 12px;
+    font-family: var(--f-mono);
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--term-fg);
+    border: 1px solid rgba(255,255,255,0.06);
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .cmd-preview .lbl {
+    color: var(--term-quench);
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+    padding-top: 2px;
+    flex-shrink: 0;
+  }
+  .cmd-preview .cmd { flex: 1; }
+  .cmd-preview .cmd .host { color: var(--term-argon); }
+  .cmd-preview .cmd .flag { color: var(--term-amber); }
+  .cmd-preview .cmd .str { color: var(--term-birch); }
+  .cmd-preview .copy-btn {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    color: rgba(229,229,234,0.6);
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-family: var(--f-mono);
+    font-size: 10px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .cmd-preview .copy-btn:hover { background: rgba(255,255,255,0.10); color: #fff; }
+
+  /* ===== terminal — same as 02 ===== */
+  .term-panel {
+    background: var(--term-bg);
+    border-radius: var(--r-lg);
+    border: 1px solid rgba(255,255,255,0.06);
+    box-shadow: var(--app-shadow-floating);
+    margin-top: 18px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .term-tabs {
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    display: flex; align-items: center;
+    padding: 0 8px;
+    height: 38px;
+  }
+  .term-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 0 14px; height: 38px;
+    color: rgba(229,229,234,0.55);
+    font-family: var(--f-mono); font-size: 11.5px;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    border-right: 1px solid rgba(255,255,255,0.05);
+  }
+  .term-tab.active {
+    color: #FFFFFF;
+    border-bottom-color: var(--term-argon);
+    background: rgba(60,169,194,0.10);
+  }
+  .term-tab .tag-mono { font-size: 9.5px; padding: 1px 5px; height: 16px; line-height: 14px; background: rgba(60,169,194,0.18); color: var(--term-argon); border: none; border-radius: 3px; }
+  .term-tab .dot { box-shadow: none; width: 6px; height: 6px; }
+  .term-tab .dot-running { background: var(--term-argon); animation: pulse-term 1.4s ease-in-out infinite; }
+  @keyframes pulse-term { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .term-tab-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; padding-right: 4px; }
+  .term-action-btn {
+    width: 26px; height: 26px;
+    display: grid; place-items: center;
+    border-radius: 5px;
+    color: rgba(229,229,234,0.55);
+    background: transparent; border: none; cursor: pointer;
+    transition: all var(--t-fast) var(--ease-out);
+  }
+  .term-action-btn:hover { background: rgba(255,255,255,0.07); color: #FFFFFF; }
+
+  .term-body {
+    padding: 14px 18px 16px;
+    font-family: var(--f-mono);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--term-fg);
+    overflow-y: auto;
+    height: 320px;
+    font-feature-settings: "tnum" 1, "calt" 1;
+  }
+  .term-body .ts { color: var(--term-dim); margin-right: 10px; font-variant-numeric: tabular-nums; }
+  .term-body .host-tag { color: var(--term-argon); font-weight: 500; margin-right: 8px; }
+  .term-body .ok    { color: var(--term-birch); }
+  .term-body .warn  { color: var(--term-amber); }
+  .term-body .err   { color: var(--term-ember); font-weight: 600; }
+  .term-body .info  { color: var(--term-quench); }
+  .term-body .accent{ color: var(--term-argon); }
+  .term-body .muted { color: var(--term-dim); }
+  .term-body .prompt { color: var(--term-argon); }
+  .term-body .cursor {
+    display: inline-block; width: 7px; height: 14px;
+    background: var(--term-argon); margin-left: 2px;
+    vertical-align: -2px;
+    animation: blink 1.1s steps(1) infinite;
+  }
+  @keyframes blink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+
+  .term-footer {
+    display: flex; align-items: center; gap: 16px;
+    padding: 6px 14px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    background: rgba(255,255,255,0.02);
+    color: rgba(229,229,234,0.55);
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    height: 28px;
+    font-variant-numeric: tabular-nums;
+  }
+  .term-footer .seg { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* ===== recent timeline (right rail) ===== */
+  .timeline-card { padding: 0; }
+  .tl-item {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--app-border-faint);
+    text-decoration: none;
+    transition: background var(--t-fast) var(--ease-out);
+    color: inherit;
+  }
+  .tl-item:last-child { border-bottom: 0; }
+  .tl-item:hover { background: var(--app-bg-subtle); }
+  .tl-rail {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .tl-rail::before {
+    content: ""; position: absolute; left: 50%; top: 0; bottom: -12px;
+    width: 1px; background: var(--app-border-faint); transform: translateX(-50%);
+  }
+  .tl-item:first-child .tl-rail::before { top: 6px; }
+  .tl-item:last-child .tl-rail::before { bottom: 50%; }
+  .tl-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-top: 5px;
+    position: relative; z-index: 1;
+    background: var(--app-bg-container);
+    box-shadow: 0 0 0 2px var(--app-bg-container);
+  }
+  .tl-dot.ok { background: var(--app-birch-500); }
+  .tl-dot.fail { background: var(--app-ember-500); }
+  .tl-dot.warn { background: var(--app-amber-500); }
+  .tl-dot.run { background: var(--app-quench-500); animation: pulse-dot 1.6s ease-in-out infinite; }
+  @keyframes pulse-dot { 0%,100% { box-shadow: 0 0 0 2px var(--app-bg-container), 0 0 0 4px rgba(90,90,236,0.20); } 50% { box-shadow: 0 0 0 2px var(--app-bg-container), 0 0 0 8px rgba(90,90,236,0); } }
+
+  .tl-body { min-width: 0; }
+  .tl-time { font-size: 10.5px; color: var(--app-text-3); font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+  .tl-title { font-size: 12.5px; font-weight: 500; color: var(--app-text); margin-top: 2px; }
+  .tl-meta { font-size: 11px; color: var(--app-text-3); display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+  .tl-meta .num { font-family: var(--f-mono); }
+
+  /* ===== pre-flight check list ===== */
+  .preflight {
+    background: var(--app-bg-subtle);
+    border: 1px solid var(--app-border-faint);
+    border-radius: var(--r-md);
+    margin: 0 18px 16px;
+    padding: 10px 14px;
+  }
+  .preflight-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 600;
+    color: var(--app-text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+  }
+  .preflight-list {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px;
+  }
+  .pf-item {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px;
+    color: var(--app-text-2);
+  }
+  .pf-icon {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--app-birch-50);
+    color: var(--app-birch-text);
+    flex-shrink: 0;
+  }
+  .pf-icon svg { width: 9px; height: 9px; stroke-width: 3; }
+  .pf-item.warn .pf-icon { background: var(--app-amber-50); color: var(--app-amber-text); }
+  .pf-item.fail .pf-icon { background: var(--app-ember-50); color: var(--app-ember-text); }
 </style>
 </head>
 <body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="m13 4 7 7-3 3-7-7zM10 11 4 17a2 2 0 1 0 3 3l6-6"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M7 17a5 5 0 1 1 1.2-9.85A6 6 0 0 1 19 11a4 4 0 0 1 0 8H7"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14.5 8.5a4.5 4.5 0 1 1-3.74 7.02L7 20H4v-3l4.48-4.48A4.5 4.5 0 0 1 14.5 8.5Z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6"/></symbol>
+    <symbol id="i-cog" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15h.6L21 17l-1 2-2.4-.6-1.4.8L15.6 21H8.4l-.6-1.8-1.4-.8L4 19l-1-2 1-2h.6l.4-1.6L3.6 12 5 10.4 4.6 9H4L3 7l1-2 2.4.6 1.4-.8L8.4 3h7.2l.6 1.8 1.4.8L20 5l1 2-1 2h-.6l-.4 1.6L20.4 12 19 13.6z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Zm10 2-4.35-4.35"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 11 4.4v7.1H3zM12 4.3 21 3v8.5h-9zM3 12.5h8v7.1L3 18.5zM12 12.5h9V21l-9-1.3z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13 2 4 14h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 17l9-10"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9 14a3 3 0 0 0 4.24 0l3-3a3 3 0 0 0-4.24-4.24M15 10a3 3 0 0 0-4.24 0l-3 3a3 3 0 0 0 4.24 4.24"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M14 5l5 5L9 20H4v-5zM12 7l5 5"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-fold-up" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7h11v11H10v-7H3zM3 10h7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9 9h10v12H9zM5 5h10v3M5 5v10h3"/></symbol>
+    <symbol id="i-rocket" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M5 19c0-3 2-5 5-5l5-5c2-2 5-2 5-2s0 3-2 5l-5 5c0 3-2 5-5 5zM10 14l-1 4-3-3 4-1z"/></symbol>
+  </defs>
+</svg>
+
 <div class="app-shell">
 
+  <!-- TOPBAR -->
   <header class="topbar">
-    <div class="brand">🛠 ExCS Build Console <span class="brand-version">v0.1.0</span></div>
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <span>ExCS Build Console</span>
+      <span class="brand-version num">0.1.9</span>
+    </div>
+    <span class="topbar-status">
+      <span class="dot"></span>
+      <span>FRyan-MBP · 远程 SSH 已连接 · 192.168.50.155</span>
+    </span>
     <div class="right">
-      <span class="text-3 text-sm">本机：FRyan-MBP</span>
-      <a href="index.html" class="btn btn-sm">📋 Mockup 索引</a>
+      <span class="t-footnote text-3"><span class="kbd">⌘</span> <span class="kbd">K</span> 命令面板</span>
+      <span class="theme-toggle">
+        <button class="active" title="Light">☀</button>
+        <button onclick="document.documentElement.setAttribute('data-theme','dark'); this.classList.add('active'); this.previousElementSibling.classList.remove('active');" title="Dark">☾</button>
+      </span>
+      <button class="topbar-icon-btn" title="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="topbar-icon-btn" title="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
     </div>
   </header>
 
+  <!-- SIDEBAR -->
   <nav class="sidebar">
-    <a href="01-dashboard.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🏠</span><span>Dashboard</span></a>
-    <a href="02-build-local.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔨</span><span>本机构建</span></a>
-    <div class="nav-item active"><span class="icon">🌐</span><span>远程 Windows</span></div>
-    <a href="04-credentials.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">🔑</span><span>凭证管理</span><span class="badge">1</span></a>
-    <a href="05-history.html" class="nav-item" style="text-decoration:none;color:inherit"><span class="icon">📜</span><span>构建历史</span></a>
+    <div class="nav-section">工作台</div>
+    <a href="01-dashboard.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-home"/></svg></span><span class="nav-label">Dashboard</span></a>
+    <a href="02-build-local.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-hammer"/></svg></span><span class="nav-label">本机构建</span><span class="kbd">⌘1</span></a>
+    <a class="nav-item active"><span class="nav-icon"><svg class="icon"><use href="#i-cloud"/></svg></span><span class="nav-label">远程 Windows</span><span class="kbd">⌘2</span></a>
+    <a href="04-credentials.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-key"/></svg></span><span class="nav-label">凭证管理</span><span class="nav-badge num">1</span></a>
+    <a href="05-history.html" class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-history"/></svg></span><span class="nav-label">构建历史</span></a>
+
+    <div class="nav-section">环境</div>
+    <a class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-folder"/></svg></span><span class="nav-label">10-publish</span><span class="nav-meta">1.2G</span></a>
+    <a class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-doc"/></svg></span><span class="nav-label">远程日志</span></a>
+    <a class="nav-item"><span class="nav-icon"><svg class="icon"><use href="#i-cog"/></svg></span><span class="nav-label">设置</span></a>
+
+    <div class="sidebar-footer">
+      <span class="host-dot"></span>
+      <div>
+        <div style="color: var(--app-text-2); font-weight: 500;">FRyan-MBP</div>
+        <div class="num">M2 Pro · 16 GB</div>
+      </div>
+    </div>
   </nav>
 
   <main class="main">
 
     <div class="page-header">
       <div>
-        <div class="page-title">远程 Windows</div>
-        <div class="page-subtitle">纯 SSH 流（rsync / SSH / SCP，零 git 操作）· 触发 Inno Setup 出 .exe 安装包</div>
+        <div class="page-eyebrow">第 2 域 · 远程</div>
+        <div class="page-title">远程 Windows 构建</div>
+        <div class="page-subtitle">通过 SSH 在内网 Windows 主机上跑 .NET 编译 · 上传至 release server · 自动 staple 签名</div>
       </div>
-      <div class="row">
-        <button class="btn btn-sm">+ 新增 Host</button>
-      </div>
-    </div>
-
-    <!-- Hosts -->
-    <div class="card">
-      <div class="card-title">
-        <span>🖥 Windows 主机（2）</span>
-        <span class="meta">SSH key 仅存路径，私钥本体在 Keychain</span>
-      </div>
-      <div class="host-grid">
-        <div class="host-card selected">
-          <div class="row-between">
-            <strong>FRYAN-SEi14（公司）</strong>
-            <span class="tag tag-success">在线</span>
-          </div>
-          <div class="text-sm text-3 mono mt-sm">ryanq@192.168.50.155</div>
-          <div class="text-xs text-3 mono">远程工作目录: C:/Users/ryanq/ExCS-build/</div>
-          <div class="host-checks">
-            <span class="chk"><span class="dot dot-success"></span>ping 4ms</span>
-            <span class="chk"><span class="dot dot-success"></span>SSH OK</span>
-            <span class="chk"><span class="dot dot-success"></span>ISCC.exe 6.3</span>
-            <span class="chk"><span class="dot dot-success"></span>磁盘 240 GB</span>
-          </div>
-        </div>
-        <div class="host-card">
-          <div class="row-between">
-            <strong>FRYAN-HOME-PC（家）</strong>
-            <span class="tag">离线</span>
-          </div>
-          <div class="text-sm text-3 mono mt-sm">fryan@192.168.43.73</div>
-          <div class="text-xs text-3 mono">远程工作目录: C:/Users/fryan/ExCS-build/</div>
-          <div class="host-checks">
-            <span class="chk"><span class="dot dot-error"></span>无法 ping</span>
-            <span class="chk text-3">SSH 未尝试</span>
-          </div>
-        </div>
+      <div class="page-actions">
+        <button class="btn"><svg class="icon"><use href="#i-link"/></svg>测试所有连接</button>
+        <button class="btn"><svg class="icon"><use href="#i-cog"/></svg>主机配置</button>
+        <button class="btn btn-primary"><svg class="icon"><use href="#i-bolt"/></svg>开始远程构建 <span class="kbd" style="background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.24);color:rgba(255,255,255,0.85)">⌘↵</span></button>
       </div>
     </div>
 
-    <!-- 触发面板 -->
-    <div class="card">
-      <div class="card-title">
-        <span>⚡ 触发构建 — FRYAN-SEi14</span>
-      </div>
-      <div class="row" style="gap:var(--s-md);align-items:flex-end;flex-wrap:wrap">
-        <div class="form-row" style="flex:1;min-width:240px;margin:0">
-          <label class="form-label">Target</label>
-          <select class="form-select">
-            <option>展厅 Windows x64 + Inno（exhibit-win-x64）</option>
-            <option>中控 Windows x64 + Inno（control-win-x64）</option>
-          </select>
-        </div>
-        <div class="form-row" style="width:140px;margin:0">
-          <label class="form-label">App 版本号</label>
-          <input class="form-input mono" value="0.9.10" />
-          <div class="form-help">默认从 csproj 读</div>
-        </div>
-        <button class="btn btn-primary btn-lg">▶ 触发构建</button>
-      </div>
-    </div>
+    <div class="remote-layout">
 
-    <!-- 流程进行中 -->
-    <div class="card">
-      <div class="card-title">
-        <span>🔄 当前任务 — exhibit-win-x64 + Inno</span>
-        <span class="meta"><span class="dot dot-pending"></span>步骤 3 / 5 · 已 47s</span>
+      <!-- ===== LEFT: hosts + config + terminal ===== -->
+      <div>
+
+        <!-- HOST PICKER -->
+        <div class="host-strip">
+          <div class="host-strip-head">
+            <h3>SSH 主机</h3>
+            <span class="meta">3 台 · 已选 1 台 · 上次健康检查 <span class="num">14:24:08</span></span>
+            <span style="margin-left:auto"><a href="#" class="t-footnote">健康检查策略 →</a></span>
+          </div>
+
+          <div class="host-row selected">
+            <span class="host-radio"></span>
+            <div class="host-name">
+              <span class="icon-circle primary" style="width:28px;height:28px"><svg class="icon"><use href="#i-windows"/></svg></span>
+              <div>
+                <div class="host-name-text">FRYAN-SEi14 <span class="tag tag-mono" style="margin-left:6px">默认</span></div>
+                <div class="host-name-meta">Beelink SEi14 · Windows 11 23H2</div>
+              </div>
+            </div>
+            <div class="host-ip">192.168.50.155 :22</div>
+            <div class="host-user">fryan@</div>
+            <div class="host-health">
+              <span class="dot dot-success"></span>
+              <span>健康</span>
+              <span class="num">· 12ms · 4s 前</span>
+            </div>
+            <div class="host-actions">
+              <button class="btn btn-sm"><svg class="icon icon-sm"><use href="#i-link"/></svg>测试</button>
+              <button class="btn btn-icon-only btn-sm" title="编辑"><svg class="icon icon-sm"><use href="#i-pencil"/></svg></button>
+            </div>
+          </div>
+
+          <div class="host-row">
+            <span class="host-radio"></span>
+            <div class="host-name">
+              <span class="icon-circle" style="width:28px;height:28px"><svg class="icon"><use href="#i-windows"/></svg></span>
+              <div>
+                <div class="host-name-text">FRYAN-NUC11</div>
+                <div class="host-name-meta">Intel NUC · Windows 10 LTSC</div>
+              </div>
+            </div>
+            <div class="host-ip">192.168.50.156 :22</div>
+            <div class="host-user">fryan@</div>
+            <div class="host-health">
+              <span class="dot dot-warning"></span>
+              <span>慢响应</span>
+              <span class="num">· 482ms · 1m 前</span>
+            </div>
+            <div class="host-actions">
+              <button class="btn btn-sm"><svg class="icon icon-sm"><use href="#i-link"/></svg>测试</button>
+              <button class="btn btn-icon-only btn-sm" title="编辑"><svg class="icon icon-sm"><use href="#i-pencil"/></svg></button>
+            </div>
+          </div>
+
+          <div class="host-row">
+            <span class="host-radio"></span>
+            <div class="host-name">
+              <span class="icon-circle" style="width:28px;height:28px;background:var(--app-bg-subtle);color:var(--app-text-3)"><svg class="icon"><use href="#i-windows"/></svg></span>
+              <div>
+                <div class="host-name-text" style="color: var(--app-text-3)">FRYAN-OLD-DELL</div>
+                <div class="host-name-meta">已停用 · 仅作备份</div>
+              </div>
+            </div>
+            <div class="host-ip" style="color:var(--app-text-3)">192.168.50.150 :22</div>
+            <div class="host-user" style="color:var(--app-text-3)">admin@</div>
+            <div class="host-health">
+              <span class="dot dot-error"></span>
+              <span style="color:var(--app-ember-text)">不可达</span>
+              <span class="num">· timeout · 6h 前</span>
+            </div>
+            <div class="host-actions">
+              <button class="btn btn-sm"><svg class="icon icon-sm"><use href="#i-link"/></svg>测试</button>
+              <button class="btn btn-icon-only btn-sm" title="编辑"><svg class="icon icon-sm"><use href="#i-pencil"/></svg></button>
+            </div>
+          </div>
+
+          <div class="host-add-row">
+            <span class="plus"><svg class="icon icon-sm"><use href="#i-plus"/></svg></span>
+            <div>
+              <div style="font-size: 12.5px; font-weight: 500;">添加新主机</div>
+              <div style="font-size: 11px;">SSH 密钥 / 用户 / 端口 · 自动健康探测</div>
+            </div>
+            <div style="margin-left:auto">
+              <span class="kbd">⌘ ⇧ N</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONFIG PANEL -->
+        <div class="card" style="padding:0">
+          <div class="card-header" style="padding: 12px 18px">
+            <div class="card-title-text"><svg class="icon" style="color:var(--app-quench-700)"><use href="#i-cog"/></svg>构建配置</div>
+            <div class="card-meta">目标 <span class="mono-chip">exhibit-win-x64</span> · 在 <span class="mono-chip">FRYAN-SEi14</span> 上执行</div>
+          </div>
+
+          <!-- preflight -->
+          <div class="preflight">
+            <div class="preflight-head"><svg class="icon icon-sm"><use href="#i-bolt"/></svg>飞行前检查</div>
+            <div class="preflight-list">
+              <div class="pf-item"><span class="pf-icon"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 17l9-10"/></svg></span>SSH 密钥 ed25519 已加载</div>
+              <div class="pf-item"><span class="pf-icon"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 17l9-10"/></svg></span>.NET 9.0.1 远程检测通过</div>
+              <div class="pf-item"><span class="pf-icon"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 17l9-10"/></svg></span>Windows 签名证书已就绪</div>
+              <div class="pf-item"><span class="pf-icon"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 17l9-10"/></svg></span>release server 192.168.50.10 可达</div>
+              <div class="pf-item warn"><span class="pf-icon">!</span>磁盘剩余 18.4 GB（建议 ≥ 30 GB）</div>
+              <div class="pf-item"><span class="pf-icon"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5 10 17l9-10"/></svg></span>git 工作区干净</div>
+            </div>
+          </div>
+
+          <div class="config-grid">
+            <div class="cfg-field">
+              <div class="cfg-label">构建目标</div>
+              <div class="seg-control">
+                <button class="active">win-x64</button>
+                <button>win-x64-debug</button>
+                <button>win-arm64</button>
+              </div>
+              <div class="cfg-help">.NET self-contained · single-file · trimmed</div>
+            </div>
+
+            <div class="cfg-field">
+              <div class="cfg-label">版本号</div>
+              <div class="version-input">
+                <input type="text" value="0.9.10" />
+                <span class="source">csproj</span>
+              </div>
+              <div class="cfg-help">读取自 <span class="mono-chip" style="font-size:10px">ExCS.Exhibit.csproj &lt;Version&gt;</span></div>
+            </div>
+
+            <div class="cfg-field" style="grid-column: 1 / -1">
+              <div class="cfg-label">Rollout 策略</div>
+              <div class="rollout-chips">
+                <span class="rollout-chip active">all <span class="x">×</span></span>
+                <span class="rollout-chip">hall=[3, 6, 7]</span>
+                <span class="rollout-chip">hall=[only 3]</span>
+                <span class="rollout-chip">canary 10%</span>
+                <span class="rollout-chip rollout-add"><svg class="icon icon-sm"><use href="#i-plus"/></svg>自定义…</span>
+              </div>
+              <div class="cfg-help">all 模式将推送到 7 个展厅；选 hall=[…] 可指定子集</div>
+            </div>
+
+            <div class="cfg-field" style="grid-column: 1 / -1">
+              <div class="cfg-label">附加步骤</div>
+              <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px">
+                <label class="check-row checked">
+                  <span class="checkbox"></span>
+                  <div class="body">
+                    <div class="title">上传到 release server</div>
+                    <div class="help">smb://192.168.50.10/release/exhibit/</div>
+                  </div>
+                  <span class="pill">~12s</span>
+                </label>
+                <label class="check-row checked">
+                  <span class="checkbox"></span>
+                  <div class="body">
+                    <div class="title">自动 staple Windows 签名</div>
+                    <div class="help">EV cert · timestamp http://timestamp.digicert.com</div>
+                  </div>
+                  <span class="pill">~6s</span>
+                </label>
+                <label class="check-row">
+                  <span class="checkbox"></span>
+                  <div class="body">
+                    <div class="title">构建后 OTA 推送</div>
+                    <div class="help">通知所有展厅自动检查更新</div>
+                  </div>
+                  <span class="pill">post</span>
+                </label>
+                <label class="check-row">
+                  <span class="checkbox"></span>
+                  <div class="body">
+                    <div class="title">写入 build manifest</div>
+                    <div class="help">追加到 manifest.json + git tag</div>
+                  </div>
+                  <span class="pill">post</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- command preview -->
+          <div class="cmd-preview">
+            <div class="lbl">命令</div>
+            <div class="cmd">
+ssh <span class="host">fryan@192.168.50.155</span> <span class="str">"cd D:\excs\06-exhibit-app &amp;&amp; \</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="str">dotnet publish -c Release -r win-x64 --self-contained true \</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="str">-p:PublishSingleFile=true -p:Version=</span><span class="flag">0.9.10</span><span class="str"> \</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="str">--output \\release\exhibit\v0.9.10\win-x64"</span>
+            </div>
+            <button class="copy-btn"><svg class="icon icon-sm" style="vertical-align:-1px"><use href="#i-copy"/></svg> 复制</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid var(--app-border-faint);background:var(--app-bg-subtle)">
+            <span class="t-footnote text-3">预计耗时 <span class="num text-2">2m 18s</span> · 网络延迟 <span class="num text-2">12ms</span></span>
+            <span style="margin-left:auto;display:inline-flex;gap:8px">
+              <button class="btn btn-sm">仅试运行 (dry-run)</button>
+              <button class="btn btn-primary btn-sm"><svg class="icon icon-sm"><use href="#i-rocket"/></svg>开始远程构建</button>
+            </span>
+          </div>
+        </div>
+
+        <!-- TERMINAL -->
+        <div class="term-panel">
+          <div class="term-tabs">
+            <span class="term-tab active">
+              <span class="dot dot-running"></span>
+              <span>fryan@192.168.50.155</span>
+              <span class="tag-mono">SSH live</span>
+            </span>
+            <span class="term-tab">
+              <svg class="icon icon-sm" style="color: var(--term-dim)"><use href="#i-doc"/></svg>
+              <span>last build · v0.9.9</span>
+              <span class="tag-mono" style="background: rgba(91,200,147,0.18); color: var(--term-birch)">2m 18s ok</span>
+            </span>
+            <div class="term-tab-actions">
+              <button class="term-action-btn" title="搜索 (⌘F)"><svg class="icon icon-sm"><use href="#i-search"/></svg></button>
+              <button class="term-action-btn" title="重连 SSH"><svg class="icon icon-sm"><use href="#i-link"/></svg></button>
+              <button class="term-action-btn" title="最大化为悬浮窗"><svg class="icon icon-sm"><use href="#i-fold-up"/></svg></button>
+              <button class="term-action-btn" title="下载 log"><svg class="icon icon-sm"><use href="#i-download"/></svg></button>
+              <button class="term-action-btn" title="清屏 (⌘K)"><svg class="icon icon-sm"><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+          <div class="term-body">
+<span class="ts">14:24:08.022</span><span class="host-tag">[host:192.168.50.155]</span><span class="muted">›</span> <span>ssh -i ~/.ssh/id_ed25519 fryan@192.168.50.155</span>
+<span class="ts">14:24:08.214</span><span class="host-tag">[host:192.168.50.155]</span><span class="ok">  ✓ handshake</span> <span class="muted">· algorithm chacha20-poly1305@openssh.com</span>
+<span class="ts">14:24:08.301</span><span class="host-tag">[host:192.168.50.155]</span><span class="ok">  ✓ authenticated</span> <span class="muted">as</span> <span class="accent">fryan</span>
+<span class="ts">14:24:08.428</span><span class="host-tag">[host:192.168.50.155]</span><span class="info">  remote $</span> <span>uname -a; dotnet --version</span>
+<span class="ts">14:24:08.612</span><span class="host-tag">[host:192.168.50.155]</span> <span class="muted">Microsoft Windows [Version 10.0.22631.4317]</span>
+<span class="ts">14:24:08.613</span><span class="host-tag">[host:192.168.50.155]</span> <span class="muted">9.0.1</span>
+<span class="ts">14:24:08.715</span><span class="host-tag">[host:192.168.50.155]</span><span class="ok">  ✓ environment ok</span> <span class="muted">· .NET 9.0.1 / win-x64 / 64GB RAM</span>
+<span class="ts">14:24:08.820</span><span class="host-tag">[host:192.168.50.155]</span><span class="info">  remote $</span> <span>cd D:\excs\06-exhibit-app &amp;&amp; git status --porcelain</span>
+<span class="ts">14:24:09.002</span><span class="host-tag">[host:192.168.50.155]</span><span class="ok">  ✓ working tree clean</span> <span class="muted">· branch=main commit=a8f2c47b</span>
+<span class="ts">14:24:09.114</span><span class="host-tag">[host:192.168.50.155]</span><span class="warn">  ⚠ disk D:\</span> <span class="muted">free 18.4 GB / 240 GB · recommend ≥ 30 GB</span>
+<span class="ts">14:24:09.220</span><span class="muted">  awaiting "开始远程构建" command…</span> <span class="prompt">▍</span>
+          </div>
+          <div class="term-footer">
+            <span class="seg"><span class="dot dot-success"></span>SSH live · chacha20</span>
+            <span>·</span>
+            <span class="seg">latency <span style="color: var(--term-fg)">12ms</span></span>
+            <span>·</span>
+            <span class="seg">remote <span style="color: var(--term-fg)">D:\excs\06-exhibit-app</span></span>
+            <span>·</span>
+            <span class="seg">tx <span style="color: var(--term-fg)">2.4 KB</span> · rx <span style="color: var(--term-fg)">11.8 KB</span></span>
+            <span style="margin-left:auto" class="seg">⌘⇧R 重连</span>
+            <span class="seg">⌘K 清屏</span>
+          </div>
+        </div>
+
       </div>
 
-      <div class="flow-diagram">
-        <div class="flow-step done">
-          <div class="icon">🔨</div>
-          <div class="title">本机 dotnet publish</div>
-          <div class="meta">22.4s · 144 MB</div>
-        </div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-step done">
-          <div class="icon">📤</div>
-          <div class="title">rsync over SSH</div>
-          <div class="meta">14.8s · 144→14 MB Δ</div>
-        </div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-step running">
-          <div class="icon">⚙️</div>
-          <div class="title">SSH iscc</div>
-          <div class="meta">9.2s 运行中</div>
-        </div>
-      </div>
-      <div class="flow-diagram">
-        <div class="flow-step">
-          <div class="icon">📥</div>
-          <div class="title text-3">SCP 拉回</div>
-          <div class="meta">待执行</div>
-        </div>
-        <div class="flow-arrow">→</div>
-        <div class="flow-step">
-          <div class="icon">📝</div>
-          <div class="title text-3">写日志 + 校验</div>
-          <div class="meta">待执行</div>
-        </div>
-        <div class="flow-arrow"></div>
-        <div></div>
-      </div>
+      <!-- ===== RIGHT: recent timeline + tips ===== -->
+      <aside>
+        <div class="card timeline-card">
+          <div class="card-header">
+            <div class="card-title-text"><svg class="icon" style="color:var(--app-text-3)"><use href="#i-history"/></svg>最近远程构建</div>
+            <a href="05-history.html" class="t-footnote" style="margin-left:auto">查看全部 →</a>
+          </div>
 
-      <div class="divider"></div>
+          <a href="05-history.html" class="tl-item">
+            <div class="tl-rail"><span class="tl-dot run"></span></div>
+            <div class="tl-body">
+              <div class="tl-time">14:24 · 现在</div>
+              <div class="tl-title">SSH 已连接，待发起构建</div>
+              <div class="tl-meta">
+                <span class="mono-chip">FRYAN-SEi14</span>
+                <span style="color: var(--app-quench-700)">配置中</span>
+              </div>
+            </div>
+          </a>
 
-      <div class="row-between" style="margin-bottom:var(--s-sm)">
-        <div class="text-sm text-3">📟 SSH stdout · <span class="mono">pwsh.exe -File build-exhibit-installer.ps1</span></div>
-        <div class="row text-sm">
-          <button class="btn btn-sm">⏸ 暂停</button>
-          <button class="btn btn-sm">📋 复制</button>
+          <a href="05-history.html" class="tl-item">
+            <div class="tl-rail"><span class="tl-dot ok"></span></div>
+            <div class="tl-body">
+              <div class="tl-time">10:42 · 今天</div>
+              <div class="tl-title">exhibit-win-x64 · v0.9.10</div>
+              <div class="tl-meta">
+                <span class="num">2m 18s</span>
+                <span class="num">142 MB</span>
+                <span class="tag tag-success">staple ok</span>
+              </div>
+            </div>
+          </a>
+
+          <a href="05-history.html" class="tl-item">
+            <div class="tl-rail"><span class="tl-dot ok"></span></div>
+            <div class="tl-body">
+              <div class="tl-time">昨 18:02</div>
+              <div class="tl-title">exhibit-win-x64 · v0.9.9</div>
+              <div class="tl-meta">
+                <span class="num">2m 24s</span>
+                <span class="num">141 MB</span>
+                <span class="tag tag-success">OTA 已发</span>
+              </div>
+            </div>
+          </a>
+
+          <a href="05-history.html" class="tl-item">
+            <div class="tl-rail"><span class="tl-dot warn"></span></div>
+            <div class="tl-body">
+              <div class="tl-time">昨 16:47</div>
+              <div class="tl-title">exhibit-win-arm64 · v0.9.9</div>
+              <div class="tl-meta">
+                <span class="num">3m 04s</span>
+                <span class="num">138 MB</span>
+                <span class="tag tag-warning">staple slow</span>
+              </div>
+            </div>
+          </a>
+
+          <a href="05-history.html" class="tl-item">
+            <div class="tl-rail"><span class="tl-dot fail"></span></div>
+            <div class="tl-body">
+              <div class="tl-time">5月7日</div>
+              <div class="tl-title">exhibit-win-x64 · v0.9.8</div>
+              <div class="tl-meta">
+                <span style="color: var(--app-ember-text)">连接超时 (485s)</span>
+                <span class="tag tag-error">retry 1/2</span>
+              </div>
+            </div>
+          </a>
         </div>
-      </div>
-      <div class="terminal">
-<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> Using ISCC: C:\Program Files (x86)\Inno Setup 6\ISCC.exe
-<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> SourceDir: C:/Users/ryanq/ExCS-build/ExCS-Exhibit
-<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> OutputDir: C:/Users/ryanq/ExCS-build/out
-<span class="ts">14:42:18</span> <span class="info">[ssh:50.155]</span> AppVersion: 0.9.10
-<span class="ts">14:42:19</span> <span class="info">[ssh:50.155]</span> Inno Setup 6 Compiler
-<span class="ts">14:42:19</span> <span class="info">[ssh:50.155]</span> Compiler IDE Version: (a)
-<span class="ts">14:42:20</span> Reading file ExCS-Exhibit.iss
-<span class="ts">14:42:20</span> Compiling...
-<span class="ts">14:42:21</span> Files: 251/251 added
-<span class="ts">14:42:25</span> Compressing... 38% <span style="animation:pulse 1s infinite">▊</span>
-      </div>
-    </div>
 
-    <!-- 安全提示 -->
-    <div class="banner banner-info">
-      <span class="icon">ℹ️</span>
-      <div class="body">
-        <strong>纯 SSH，零 git。</strong> 工具只走 SSH/SCP/rsync 触发 Inno Setup，不调用 git pull / push；远程工作目录 <span class="mono">C:/Users/ryanq/ExCS-build/</span> 与远程机自身的 <span class="mono">005-ExCS/</span> 仓完全隔离。
-      </div>
+        <!-- network tips -->
+        <div class="banner info" style="margin-top: 14px;">
+          <span class="banner-icon"><svg class="icon"><use href="#i-link"/></svg></span>
+          <div class="banner-body">
+            <div class="banner-title">SSH 长连接已开启</div>
+            <div class="banner-text">本机自 14:24:08 起复用一条 SSH 通道，每次构建免握手；25 分钟空闲将自动断开。</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top: 14px;">
+          <div class="card-header" style="padding: 10px 14px">
+            <div class="card-title-text" style="font-size: 12px"><svg class="icon" style="color:var(--app-argon-500)"><use href="#i-cloud"/></svg>release server</div>
+          </div>
+          <div class="card-body" style="padding: 8px 14px 14px; font-size: 11.5px;">
+            <div style="display:grid;grid-template-columns: 1fr auto; gap: 6px 14px; align-items: baseline;">
+              <span class="text-3">主机</span>
+              <span class="num text-2">192.168.50.10</span>
+              <span class="text-3">SMB 路径</span>
+              <span class="mono-chip">\\release\exhibit</span>
+              <span class="text-3">本周写入</span>
+              <span class="num text-2">2.84 GB · 18 次</span>
+              <span class="text-3">空间</span>
+              <span class="num text-2">142 GB / 1 TB · 14%</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
     </div>
 
   </main>
 </div>
+
 </body>
 </html>
